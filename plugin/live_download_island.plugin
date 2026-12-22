@@ -1453,7 +1453,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
         receiver_java = None
         registered = False
         try:
-            receiver = receiver_cls.new_instance(handle_reply)
+            receiver = receiver_cls.new_instance(init_args=[handle_reply])
             receiver_java = receiver.java
             filter_ = IntentFilter(ACTION_VERSION_REPLY)
             if int(Build.VERSION.SDK_INT) >= 33:
