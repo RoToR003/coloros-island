@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Live Island Bridge</string>
+    <string name="service_label">Live Island Bridge Listener</string>
+
+    <string name="status_header">Setup permissions</string>
+    <string name="notif_perm_title">Notification permission</string>
+    <string name="notif_perm_ok">Allowed</string>
+    <string name="notif_perm_missing">Not granted</string>
+    <string name="notif_perm_desc">Required to post Live Updates.</string>
+    <string name="listener_title">Notification access</string>
+    <string name="listener_ok">Connected</string>
+    <string name="listener_missing">Not connected</string>
+    <string name="listener_desc">Reads Bridge Contract v1 notifications from plugins.</string>
+    <string name="promoted_title">Live Updates / Promoted notifications</string>
+    <string name="promoted_ok">Allowed</string>
+    <string name="promoted_missing">Not allowed</string>
+    <string name="promoted_desc">System permission for Fluid Cloud / Dynamic Island promotion.</string>
+    <string name="battery_title">Background work / Battery optimization</string>
+    <string name="battery_ok">Unrestricted</string>
+    <string name="battery_missing">Optimized</string>
+    <string name="battery_desc">Exempt the bridge from battery optimization so Notification Listener and Live Updates keep working in the background.</string>
+    <string name="btn_allow_battery">Allow in background</string>
+    <string name="btn_grant">Allow</string>
+    <string name="btn_open">Open</string>
+
+    <string name="settings_header">Bridge settings</string>
+    <string name="enable_bridge">Enable Bridge</string>
+    <string name="enable_bridge_sub">Master switch for forwarding notifications.</string>
+
+    <string name="filter_header">Package filter</string>
+    <string name="allow_ayugram">AyuGram (com.radolyn.ayugram)</string>
+    <string name="allow_exteragram">exteraGram (com.exteragram.messenger)</string>
+    <string name="allow_any_contract">Allow any app using Bridge Contract v1</string>
+    <string name="allow_any_contract_sub">Recommended. Future plugins work immediately.</string>
+    <string name="mirror_generic">Mirror generic progress notifications (legacy apps)</string>
+    <string name="mirror_generic_sub">Copies title, text, progress and actions verbatim. No rewriting.</string>
+
+    <string name="test_header">Verification</string>
+    <string name="test_card">Test Card (5 sec)</string>
+    <string name="test_card_sub">Posts a real ProgressStyle card with Pause and Cancel buttons.</string>
+    <string name="toast_test_started">Test card started for 5 seconds</string>
+
+    <string name="diag_header">Incoming diagnostics</string>
+    <string name="diag_sub">Last listener decisions on this device (newest at bottom).</string>
+    <string name="diag_empty">No events recorded yet.</string>
+    <string name="diag_refresh">Refresh</string>
+    <string name="diag_clear">Clear</string>
+
+    <string name="docs_header">Developer</string>
+    <string name="docs_button">Bridge Contract v1 &amp; Developer info</string>
+    <string name="docs_button_sub">Schema, integration notes and source URL.</string>
+
+    <string name="about_title">Bridge Contract v1</string>
+    <string name="about_intro">Any plugin or app can drive this bridge via standard Notification.extras. No root, Shizuku, internet or custom IPC is required.</string>
+    <string name="about_required_header">Required extras</string>
+    <string name="about_rules_header">Rules</string>
+    <string name="about_rules">• Cancellation: cancelling the source notification, or sending island.mode = "cancel", immediately cancels the matching promoted card.
+• Fallback: when "Mirror generic progress notifications" is ON, title, text, progress and actions are copied verbatim — nothing is rewritten or appended.
+• Actions: when island.keep_actions = true, up to 3 source Notification.Action entries are copied verbatim, reusing the original PendingIntent.
+• Multiple cards are supported, keyed by packageName + ":" + island.id.</string>
+    <string name="about_source_header">Source / Releases</string>
+    <string name="about_source_note">Download the latest companion APK from Releases at the URL below.</string>
+    <string name="about_source_url" translatable="false">https://github.com/RoToR003/coloros-live-island</string>
+    <string name="back">Back</string>
+    <string name="docs">Docs</string>
+
+    <string name="test_transfer_title">Test Transfer</string>
+    <string name="test_left">left</string>
+    <string name="test_done_subtitle">Completed • 5.0 MB</string>
+    <string name="done">Done</string>
+    <string name="btn_pause">Pause</string>
+    <string name="btn_resume">Resume</string>
+    <string name="btn_cancel">Cancel</string>
+</resources>

@@ -1,0 +1,2715 @@
+import threading
+import time
+from typing import Any, Dict, List, Optional
+
+from android_utils import run_on_ui_thread
+from base_plugin import BasePlugin, MethodHook
+from client_utils import PLUGINS_QUEUE, get_notification_center, run_on_queue
+from ui.bulletin import BulletinHelper
+from ui.settings import Divider, Header, Input, Selector, Switch, Text
+
+from java import dynamic_proxy, jclass
+from java.lang import String
+from java.util import ArrayList, Locale
+
+from android.app import ActivityManager, Notification, NotificationChannel, NotificationManager, PendingIntent
+from android.content import Context, Intent
+from android.graphics import Color
+from android.net import Uri
+from android.os import Build, Bundle, Process
+from org.telegram.messenger import (
+    ApplicationLoader,
+    ChatObject,
+    DownloadController,
+    FileLoader,
+    LocaleController,
+    MessagesController,
+    NotificationCenter,
+    UserConfig,
+    UserObject,
+)
+
+__id__ = "live_download_island"
+__name__ = "Live Download Island"
+__description__ = (
+    "Shows active Telegram downloads, uploads and incoming messages in Dynamic Island / "
+    "Fluid Cloud / Live Updates via Bridge Contract v1 with UA/RU/EN auto-language, "
+    "customizable elements, Pause/Resume/Cancel actions, and timeouts."
+)
+__author__ = "Community Plugin"
+__version__ = "4.12.4"
+__icon__ = "ColorOsBridge/0"
+__app_version__ = ">=12.5.1"
+__sdk_version__ = ">=1.4.4.3"
+
+BRIDGE_SOURCE_URL = "https://github.com/RoToR003/coloros-live-island"
+BRIDGE_PACKAGE = "com.pluginisland.bridge"
+ISLAND_CARD_ID = "active_transfer"
+
+CHANNEL_ID = "live_download_island_channel"
+CHANNEL_NAME = "Live Transfers Progress"
+CONTROL_CHANNEL_ID = "live_download_island_control_channel"
+CONTROL_CHANNEL_NAME = "Live Transfer Controls"
+NOTIFICATION_ID = 491337
+CANCEL_NOTIFICATION_ID = NOTIFICATION_ID + 100
+INCOMING_NOTIFICATION_ID = NOTIFICATION_ID + 200
+INCOMING_CANCEL_NOTIFICATION_ID = NOTIFICATION_ID + 300
+CANCEL_CONTRACT_TTL_MS = 1500
+INCOMING_CARD_ID = "incoming_message"
+# The bridge waits up to ~6 s for Telegram's own (delayed) notification and
+# then times the card out itself. The plugin's cancel is only a failsafe, so it
+# must fire AFTER that; otherwise the card is cut short by the notification delay.
+INCOMING_BRIDGE_SLACK_MS = 7000
+
+ACTION_PAUSE_RESUME = "live_download_island.ACTION_PAUSE_RESUME"
+ACTION_CANCEL = "live_download_island.ACTION_CANCEL"
+
+DEFAULT_MIN_SIZE_MB = "5"
+DEFAULT_UPDATE_INTERVAL_MS = "350"
+DEFAULT_AUTO_HIDE_SEC = "10"
+DEFAULT_INACTIVITY_TIMEOUT_SEC = "10"
+DEFAULT_INCOMING_TIMEOUT_SEC = "10"
+MAX_TITLE_CHARS = 26
+
+SKIP_EXTENSIONS = (".tgs", ".webp", ".vtt")
+VIDEO_EXTENSIONS = frozenset((
+    "MP4", "MKV", "MOV", "AVI", "WEBM", "M4V", "3GP", "3G2", "TS", "MTS",
+    "M2TS", "MPG", "MPEG", "FLV", "WMV", "OGV", "ASF",
+))
+PHOTO_EXTENSIONS = frozenset((
+    "JPG", "JPEG", "PNG", "HEIC", "HEIF", "GIF", "BMP", "TIF", "TIFF", "AVIF",
+    "DNG", "RAW",
+))
+AUDIO_EXTENSIONS = frozenset((
+    "MP3", "M4A", "AAC", "OGG", "OPUS", "FLAC", "WAV", "AMR", "WMA", "AIFF",
+))
+
+COLOR_DOWNLOADING = Color.parseColor("#2AABEE")
+COLOR_UPLOADING = Color.parseColor("#AF52DE")
+COLOR_PAUSED = Color.parseColor("#FF9F0A")
+COLOR_DONE = Color.parseColor("#34C759")
+
+
+# ----------------------------------------------------------------------
+# Localization (UA / RU / EN with automatic detection)
+# ----------------------------------------------------------------------
+
+I18N: Dict[str, Dict[str, str]] = {
+    "uk": {
+        "header_main": "Live Island",
+        "header_general": "Загальні",
+        "header_transfers": "Передачі",
+        "header_incoming": "Вхідні",
+        "header_help": "Довідка та тестування",
+        "header_about": "Про плагін",
+        "header_pages": "Розділи",
+        "header_display": "Відображення",
+        "header_chip": "Чип",
+        "header_actions": "Кнопки",
+        "header_timeouts": "Таймаути та фільтри",
+        "header_test": "Тест",
+        "lang": "Мова",
+        "lang_items": "Авто|Українська|Русский|English",
+        "enabled": "Острівець",
+        "enabled_sub": "Головний перемикач",
+        "track_dl": "Завантаження",
+        "track_dl_sub": "Файли, відео, аудіо та документи.",
+        "track_ul": "Відправлення",
+        "track_ul_sub": "Надсилання файлів, відео та медіа.",
+        "incoming_enabled": "Показувати",
+        "incoming_enabled_sub": "Аватар, ім’я й текст",
+        "incoming_timeout": "Таймаут, с",
+        "incoming_timeout_sub": "1–60",
+        "incoming_only_bg": "Лише коли Telegram закрито",
+        "incoming_only_bg_sub": "Не показувати вхідні, поки відкрито клієнт",
+        "incoming_chip": "Повідомлення",
+        "incoming_media": "Медіа",
+        "incoming_sender_default": "Telegram",
+        "incoming_reply": "Відповісти",
+        "incoming_read": "Прочитано",
+        "incoming_only_private": "Лише особисті чати",
+        "incoming_only_private_sub": "Не показувати групи та канали.",
+        "incoming_ignore_muted": "Ігнорувати беззвучні чати",
+        "incoming_ignore_muted_sub": "Беззвучні чати не потрапляють в острівець.",
+        "page_general": "Загальні",
+        "page_general_sub": "Мова, головний перемикач і фоновий режим.",
+        "page_transfers": "Передачі",
+        "page_transfers_sub": "Файли, фільтри, таймінги",
+        "page_incoming": "Вхідні",
+        "page_incoming_sub": "Нові повідомлення",
+        "page_display": "Вигляд",
+        "page_display_sub": "Текст і чип",
+        "page_actions": "Кнопки",
+        "page_actions_sub": "Пауза та скасування",
+        "page_test": "Тест",
+        "page_test_sub": "Перевірка й діагностика",
+        "page_guide": "Довідка",
+        "page_guide_sub": "Підключення, версія, код",
+        "page_about": "Про плагін",
+        "page_about_sub": "Версія, автор і вихідний код.",
+        "open_bridge": "Відкрити міст",
+        "open_bridge_sub": "Перевірити дозволи",
+        "about_version": "Версія",
+        "about_author": "Автор",
+        "source_code": "Вихідний код",
+        "source_code_sub": "Відкрити сторінку проєкту в браузері.",
+        "header_guide": "Підключення",
+        "guide_step1_title": "1. Встановіть міст",
+        "guide_step1_sub": "APK Live Island Bridge з Releases",
+        "guide_step2_title": "2. Дозволи",
+        "guide_step2_sub": "Сповіщення, доступ до них, Live Updates, робота у фоні",
+        "guide_step3_title": "3. Клієнт",
+        "guide_step3_sub": "У мості ввімкніть AyuGram / exteraGram",
+        "guide_step4_title": "4. Перевірка",
+        "guide_step4_sub": "Запустіть тест на сторінці «Тест»",
+        "guide_source_title": "Вихідний код",
+        "guide_source_sub": "Сторінка проєкту та APK",
+        "show_filename": "Назва файлу",
+        "show_ext_in_body": "Розширення окремо",
+        "show_ext_in_body_sub": "Не в заголовку",
+        "show_file_count": "Кількість файлів",
+        "show_file_count_sub": "Інакше — останній файл",
+        "show_bytes": "Розмір",
+        "show_percent": "Відсотки",
+        "show_speed": "Швидкість",
+        "show_eta": "Залишилось (ETA)",
+        "only_bg": "Лише у фоні",
+        "only_bg_sub": "Ховати, поки відкрито Telegram",
+        "chip_mode": "Текст чипа",
+        "chip_items": "Відсотки|Швидкість|Передано|Файли",
+        "show_pause_btn": "Пауза / Продовжити",
+        "show_pause_btn_sub": "Лише для завантажень",
+        "show_cancel_btn": "Скасувати",
+        "show_cancel_btn_sub": "Додає повне скасування передачі з острівка.",
+        "use_progress_style": "ProgressStyle",
+        "use_progress_style_sub": "Android 16+",
+        "suppress_dup": "Без дублікатів",
+        "suppress_dup_sub": "Ховає рідне сповіщення",
+        "skip_cache": "Без кешу",
+        "skip_cache_sub": ".tgs, .webp, .vtt",
+        "min_size_mb": "Мін. розмір, МБ",
+        "min_size_mb_sub": "0 — усі файли",
+        "update_interval": "Оновлення, мс",
+        "update_interval_sub": "150–2000",
+        "inactivity_timeout": "Неактивність, с",
+        "inactivity_timeout_sub": "0 — вимкнено",
+        "auto_hide": "Автоприховування, с",
+        "auto_hide_sub": "Після завершення",
+        "test_dl": "Тест завантаження",
+        "test_dl_sub": "5 с",
+        "test_ul": "Тест відправлення",
+        "test_ul_sub": "5 с",
+        "hide_now": "Сховати зараз",
+        "diagnostics": "Діагностика",
+        "btn_pause": "Пауза",
+        "btn_resume": "Продовжити",
+        "btn_cancel": "Скасувати",
+        "files_word": "файлів",
+        "paused": "На паузі",
+        "done": "Готово",
+        "downloaded": "Завантажено",
+        "downloading_video": "Завантаження відео",
+        "downloading_video_note": "Завантаження кружка",
+        "uploaded": "Відправлено",
+        "sending_video": "Надсилання відео",
+        "sending_photo": "Надсилання фото",
+        "sending_audio": "Надсилання аудіо",
+        "sending_media": "Надсилання медіа",
+        "sent_video": "Відео надіслано",
+        "sent_photo": "Фото надіслано",
+        "sent_audio": "Аудіо надіслано",
+        "sent_media": "Медіа надіслано",
+        "toast_test_dl": "Запуск тесту завантаження (5с)...",
+        "toast_test_ul": "Запуск тесту відправлення (5с)...",
+        "toast_paused": "Передачу призупинено",
+        "toast_resumed": "Передачу відновлено",
+        "toast_cancelled": "Передачу скасовано",
+        "toast_hidden": "Сповіщення приховано",
+        "header_filters": "Фільтри",
+        "header_timings": "Таймінги",
+    },
+    "ru": {
+        "header_main": "Live Island",
+        "header_general": "Общие",
+        "header_transfers": "Передачи",
+        "header_incoming": "Входящие",
+        "header_help": "Справка и тестирование",
+        "header_about": "О плагине",
+        "header_pages": "Разделы",
+        "header_display": "Отображение",
+        "header_chip": "Чип",
+        "header_actions": "Кнопки",
+        "header_timeouts": "Таймауты и фильтры",
+        "header_test": "Тест",
+        "lang": "Язык",
+        "lang_items": "Авто|Українська|Русский|English",
+        "enabled": "Островок",
+        "enabled_sub": "Главный переключатель",
+        "track_dl": "Загрузки",
+        "track_dl_sub": "Файлы, видео, аудио и документы.",
+        "track_ul": "Отправка",
+        "track_ul_sub": "Отправка файлов, видео и медиа.",
+        "incoming_enabled": "Показывать",
+        "incoming_enabled_sub": "Аватар, имя и текст",
+        "incoming_timeout": "Таймаут, с",
+        "incoming_timeout_sub": "1–60",
+        "incoming_only_bg": "Только когда Telegram закрыт",
+        "incoming_only_bg_sub": "Не показывать входящие, пока открыт клиент",
+        "incoming_chip": "Сообщение",
+        "incoming_media": "Медиа",
+        "incoming_sender_default": "Telegram",
+        "incoming_reply": "Ответить",
+        "incoming_read": "Прочитано",
+        "incoming_only_private": "Только личные чаты",
+        "incoming_only_private_sub": "Не показывать группы и каналы.",
+        "incoming_ignore_muted": "Игнорировать беззвучные чаты",
+        "incoming_ignore_muted_sub": "Беззвучные чаты не попадают в островок.",
+        "page_general": "Общие",
+        "page_general_sub": "Язык, главный переключатель и фоновый режим.",
+        "page_transfers": "Передачи",
+        "page_transfers_sub": "Файлы, фильтры, тайминги",
+        "page_incoming": "Входящие",
+        "page_incoming_sub": "Новые сообщения",
+        "page_display": "Вид",
+        "page_display_sub": "Текст и чип",
+        "page_actions": "Кнопки",
+        "page_actions_sub": "Пауза и отмена",
+        "page_test": "Тест",
+        "page_test_sub": "Проверка и диагностика",
+        "page_guide": "Справка",
+        "page_guide_sub": "Подключение, версия, код",
+        "page_about": "О плагине",
+        "page_about_sub": "Версия, автор и исходный код.",
+        "open_bridge": "Открыть мост",
+        "open_bridge_sub": "Проверить разрешения",
+        "about_version": "Версия",
+        "about_author": "Автор",
+        "source_code": "Исходный код",
+        "source_code_sub": "Открыть страницу проекта в браузере.",
+        "header_guide": "Подключение",
+        "guide_step1_title": "1. Установите мост",
+        "guide_step1_sub": "APK Live Island Bridge из Releases",
+        "guide_step2_title": "2. Разрешения",
+        "guide_step2_sub": "Уведомления, доступ к ним, Live Updates, работа в фоне",
+        "guide_step3_title": "3. Клиент",
+        "guide_step3_sub": "В мосте включите AyuGram / exteraGram",
+        "guide_step4_title": "4. Проверка",
+        "guide_step4_sub": "Запустите тест на странице «Тест»",
+        "guide_source_title": "Исходный код",
+        "guide_source_sub": "Страница проекта и APK",
+        "show_filename": "Имя файла",
+        "show_ext_in_body": "Расширение отдельно",
+        "show_ext_in_body_sub": "Не в заголовке",
+        "show_file_count": "Число файлов",
+        "show_file_count_sub": "Иначе — последний файл",
+        "show_bytes": "Размер",
+        "show_percent": "Проценты",
+        "show_speed": "Скорость",
+        "show_eta": "Осталось (ETA)",
+        "only_bg": "Только в фоне",
+        "only_bg_sub": "Скрывать, пока открыт Telegram",
+        "chip_mode": "Текст чипа",
+        "chip_items": "Проценты|Скорость|Передано|Файлы",
+        "show_pause_btn": "Пауза / Продолжить",
+        "show_pause_btn_sub": "Только для загрузок",
+        "show_cancel_btn": "Отмена",
+        "show_cancel_btn_sub": "Добавляет полную отмену передачи из островка.",
+        "use_progress_style": "ProgressStyle",
+        "use_progress_style_sub": "Android 16+",
+        "suppress_dup": "Без дубликатов",
+        "suppress_dup_sub": "Скрывает родное уведомление",
+        "skip_cache": "Без кэша",
+        "skip_cache_sub": ".tgs, .webp, .vtt",
+        "min_size_mb": "Мин. размер, МБ",
+        "min_size_mb_sub": "0 — все файлы",
+        "update_interval": "Обновление, мс",
+        "update_interval_sub": "150–2000",
+        "inactivity_timeout": "Неактивность, с",
+        "inactivity_timeout_sub": "0 — выкл.",
+        "auto_hide": "Автоскрытие, с",
+        "auto_hide_sub": "После завершения",
+        "test_dl": "Тест загрузки",
+        "test_dl_sub": "5 с",
+        "test_ul": "Тест отправки",
+        "test_ul_sub": "5 с",
+        "hide_now": "Скрыть сейчас",
+        "diagnostics": "Диагностика",
+        "btn_pause": "Пауза",
+        "btn_resume": "Продолжить",
+        "btn_cancel": "Отменить",
+        "files_word": "файлов",
+        "paused": "На паузе",
+        "done": "Готово",
+        "downloaded": "Загружено",
+        "downloading_video": "Загрузка видео",
+        "downloading_video_note": "Загрузка кружка",
+        "uploaded": "Отправлено",
+        "sending_video": "Отправка видео",
+        "sending_photo": "Отправка фото",
+        "sending_audio": "Отправка аудио",
+        "sending_media": "Отправка медиа",
+        "sent_video": "Видео отправлено",
+        "sent_photo": "Фото отправлено",
+        "sent_audio": "Аудио отправлено",
+        "sent_media": "Медиа отправлено",
+        "toast_test_dl": "Запуск теста загрузки (5с)...",
+        "toast_test_ul": "Запуск теста отправки (5с)...",
+        "toast_paused": "Передача приостановлена",
+        "toast_resumed": "Передача возобновлена",
+        "toast_cancelled": "Передача отменена",
+        "toast_hidden": "Уведомление скрыто",
+        "header_filters": "Фильтры",
+        "header_timings": "Тайминги",
+    },
+    "en": {
+        "header_main": "Live Island",
+        "header_general": "General",
+        "header_transfers": "Transfers",
+        "header_incoming": "Incoming",
+        "header_help": "Help & Testing",
+        "header_about": "About",
+        "header_pages": "Sections",
+        "header_display": "Display",
+        "header_chip": "Chip",
+        "header_actions": "Buttons",
+        "header_timeouts": "Timeouts & Filters",
+        "header_test": "Test",
+        "lang": "Language",
+        "lang_items": "Auto|Українська|Русский|English",
+        "enabled": "Island",
+        "enabled_sub": "Master switch",
+        "track_dl": "Downloads",
+        "track_dl_sub": "Files, videos, audio, and documents.",
+        "track_ul": "Uploads",
+        "track_ul_sub": "Sending files, videos, and media.",
+        "incoming_enabled": "Show",
+        "incoming_enabled_sub": "Avatar, name and text",
+        "incoming_timeout": "Timeout, s",
+        "incoming_timeout_sub": "1–60",
+        "incoming_only_bg": "Only while Telegram is closed",
+        "incoming_only_bg_sub": "Hide incoming while the client is open",
+        "incoming_chip": "Message",
+        "incoming_media": "Media",
+        "incoming_sender_default": "Telegram",
+        "incoming_reply": "Reply",
+        "incoming_read": "Mark as read",
+        "incoming_only_private": "Private chats only",
+        "incoming_only_private_sub": "Skip groups and channels.",
+        "incoming_ignore_muted": "Ignore muted chats",
+        "incoming_ignore_muted_sub": "Muted chats never appear in the island.",
+        "page_general": "General",
+        "page_general_sub": "Language, master switch and background mode.",
+        "page_transfers": "Transfers",
+        "page_transfers_sub": "Files, filters, timings",
+        "page_incoming": "Incoming",
+        "page_incoming_sub": "New messages",
+        "page_display": "Look",
+        "page_display_sub": "Text and chip",
+        "page_actions": "Buttons",
+        "page_actions_sub": "Pause and cancel",
+        "page_test": "Test",
+        "page_test_sub": "Check and diagnostics",
+        "page_guide": "Help",
+        "page_guide_sub": "Setup, version, source",
+        "page_about": "About Plugin",
+        "page_about_sub": "Version, author and source code.",
+        "open_bridge": "Open bridge",
+        "open_bridge_sub": "Check permissions",
+        "about_version": "Version",
+        "about_author": "Author",
+        "source_code": "Source code",
+        "source_code_sub": "Open the project page in a browser.",
+        "header_guide": "Setup",
+        "guide_step1_title": "1. Install the bridge",
+        "guide_step1_sub": "Live Island Bridge APK from Releases",
+        "guide_step2_title": "2. Permissions",
+        "guide_step2_sub": "Notifications, access, Live Updates, background",
+        "guide_step3_title": "3. Client",
+        "guide_step3_sub": "Enable AyuGram / exteraGram in the bridge",
+        "guide_step4_title": "4. Check",
+        "guide_step4_sub": "Run a test on the Test page",
+        "guide_source_title": "Source code",
+        "guide_source_sub": "Project page and APK",
+        "show_filename": "File name",
+        "show_ext_in_body": "Extension apart",
+        "show_ext_in_body_sub": "Not in the title",
+        "show_file_count": "File count",
+        "show_file_count_sub": "Otherwise the last file",
+        "show_bytes": "Size",
+        "show_percent": "Percent",
+        "show_speed": "Speed",
+        "show_eta": "Time left (ETA)",
+        "only_bg": "Background only",
+        "only_bg_sub": "Hide while Telegram is open",
+        "chip_mode": "Chip text",
+        "chip_items": "Percent|Speed|Transferred|Files",
+        "show_pause_btn": "Pause / Resume",
+        "show_pause_btn_sub": "Downloads only",
+        "show_cancel_btn": "Cancel",
+        "show_cancel_btn_sub": "Adds a full cancel action directly in the island.",
+        "use_progress_style": "ProgressStyle",
+        "use_progress_style_sub": "Android 16+",
+        "suppress_dup": "No duplicates",
+        "suppress_dup_sub": "Hides the native notification",
+        "skip_cache": "Skip cache",
+        "skip_cache_sub": ".tgs, .webp, .vtt",
+        "min_size_mb": "Min size, MB",
+        "min_size_mb_sub": "0 — all files",
+        "update_interval": "Update, ms",
+        "update_interval_sub": "150–2000",
+        "inactivity_timeout": "Inactivity, s",
+        "inactivity_timeout_sub": "0 — off",
+        "auto_hide": "Auto-hide, s",
+        "auto_hide_sub": "After completion",
+        "test_dl": "Test download",
+        "test_dl_sub": "5 s",
+        "test_ul": "Test upload",
+        "test_ul_sub": "5 s",
+        "hide_now": "Hide now",
+        "diagnostics": "Diagnostics",
+        "btn_pause": "Pause",
+        "btn_resume": "Resume",
+        "btn_cancel": "Cancel",
+        "files_word": "files",
+        "paused": "Paused",
+        "done": "Done",
+        "downloaded": "Downloaded",
+        "downloading_video": "Downloading video",
+        "downloading_video_note": "Downloading video message",
+        "uploaded": "Uploaded",
+        "sending_video": "Sending video",
+        "sending_photo": "Sending photo",
+        "sending_audio": "Sending audio",
+        "sending_media": "Sending media",
+        "sent_video": "Video sent",
+        "sent_photo": "Photo sent",
+        "sent_audio": "Audio sent",
+        "sent_media": "Media sent",
+        "toast_test_dl": "Starting 5s test download...",
+        "toast_test_ul": "Starting 5s test upload...",
+        "toast_paused": "Transfer paused",
+        "toast_resumed": "Transfer resumed",
+        "toast_cancelled": "Transfer cancelled",
+        "toast_hidden": "Notification hidden",
+        "header_filters": "Filters",
+        "header_timings": "Timings",
+    },
+}
+
+
+# ----------------------------------------------------------------------
+# Helpers
+# ----------------------------------------------------------------------
+
+def _to_int(val: Any, default: int = 0) -> int:
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return int(val)
+    if isinstance(val, (int, float)):
+        return int(val)
+    for attr in ("longValue", "intValue", "doubleValue", "floatValue"):
+        fn = getattr(val, attr, None)
+        if callable(fn):
+            try:
+                return int(fn())
+            except Exception:
+                pass
+    try:
+        return int(str(val).strip())
+    except Exception:
+        return default
+
+
+def _format_bytes(size: float) -> str:
+    if size <= 0:
+        return "0 B"
+    units = ("B", "KB", "MB", "GB", "TB")
+    idx = 0
+    val = float(size)
+    while val >= 1024.0 and idx < len(units) - 1:
+        val /= 1024.0
+        idx += 1
+    if idx == 0:
+        return f"{int(val)} {units[idx]}"
+    return f"{val:.1f} {units[idx]}"
+
+
+def _format_eta(seconds: float) -> str:
+    if seconds <= 0 or seconds > 86400:
+        return ""
+    secs = int(seconds)
+    if secs < 60:
+        return f"{secs}s"
+    mins, rem = divmod(secs, 60)
+    if mins < 60:
+        return f"{mins}m {rem}s"
+    hours, rem_mins = divmod(mins, 60)
+    return f"{hours}h {rem_mins}m"
+
+
+def _clean_text(value: Any, max_len: int = 120) -> str:
+    try:
+        text = " ".join(str(value or "").split())
+    except Exception:
+        text = ""
+    if max_len > 1 and len(text) > max_len:
+        text = text[: max_len - 1].rstrip() + "…"
+    return text
+
+
+def _read_attr(obj: Any, names: Any):
+    if obj is None:
+        return None
+    if isinstance(names, str):
+        names = (names,)
+    for name in names:
+        try:
+            val = getattr(obj, name, None)
+        except Exception:
+            val = None
+        if val is None:
+            continue
+        try:
+            if callable(val):
+                val = val()
+        except Exception:
+            continue
+        if val is not None:
+            return val
+    return None
+
+
+def _split_name_and_ext(filename: str):
+    if not filename or "." not in filename:
+        return filename, ""
+    stem, ext = filename.rsplit(".", 1)
+    if not stem or not ext or len(ext) > 8:
+        return filename, ""
+    return stem, ext.upper()
+
+
+def _human_file_name(location: str) -> str:
+    if not location:
+        return "File"
+    name = str(location)
+    if "/" in name:
+        name = name.rsplit("/", 1)[-1]
+    return name
+
+
+def _shorten_file_name(name: str, max_len: int = MAX_TITLE_CHARS) -> str:
+    """Shorten a filename with an ellipsis so notification titles stay on one line."""
+    value = str(name or "")
+    if max_len < 4 or len(value) <= max_len:
+        return value
+    stem, ext = _split_name_and_ext(value)
+    if ext:
+        raw_ext = value.rsplit(".", 1)[-1]
+        suffix = "." + raw_ext
+        keep = max_len - len(suffix) - 1
+        if keep >= 2:
+            return stem[:keep].rstrip() + "…" + suffix
+    return value[: max_len - 1].rstrip() + "…"
+
+
+def _media_kind(filename: str) -> str:
+    _, ext = _split_name_and_ext(str(filename or ""))
+    ext = ext.upper()
+    if ext in VIDEO_EXTENSIONS:
+        return "video"
+    if ext in PHOTO_EXTENSIONS:
+        return "photo"
+    if ext in AUDIO_EXTENSIONS:
+        return "audio"
+    return ""
+
+
+def _parse_int(value: Any, default: int, min_val: int, max_val: int) -> int:
+    try:
+        parsed = int(str(value).strip())
+    except Exception:
+        return default
+    return max(min_val, min(max_val, parsed))
+
+
+def _parse_float(value: Any, default: float, min_val: float, max_val: float) -> float:
+    try:
+        parsed = float(str(value).strip().replace(",", "."))
+    except Exception:
+        return default
+    return max(min_val, min(max_val, parsed))
+
+
+class _TransferState:
+    __slots__ = (
+        "key",
+        "location",
+        "display_name",
+        "direction",
+        "account",
+        "loaded",
+        "initial_loaded",
+        "total",
+        "started_at",
+        "last_update_at",
+        "last_event_at",
+        "last_loaded",
+        "speed_bps",
+        "paused",
+        "done",
+        "failed",
+        "doc",
+        "msg_obj",
+    )
+
+    def __init__(
+        self,
+        key: str,
+        location: str,
+        display_name: str,
+        direction: str,
+        account: int,
+        loaded: int,
+        total: int,
+        now: float,
+    ):
+        self.key = key
+        self.location = location
+        self.display_name = display_name or _human_file_name(location)
+        self.direction = direction  # "dl" or "ul"
+        self.account = account
+        self.loaded = max(0, loaded)
+        self.initial_loaded = self.loaded
+        self.total = max(0, total)
+        self.started_at = now
+        self.last_update_at = now
+        self.last_event_at = now
+        self.last_loaded = self.loaded
+        self.speed_bps = 0.0
+        self.paused = False
+        self.done = False
+        self.failed = False
+        self.doc = None
+        self.msg_obj = None
+
+    def update(self, loaded: int, total: int, now: float) -> bool:
+        prev_loaded = self.loaded
+        prev_total = self.total
+        if loaded >= 0:
+            self.loaded = max(self.loaded, loaded)
+        if total > 0:
+            self.total = total
+        changed = self.loaded != prev_loaded or self.total != prev_total
+        if not changed:
+            return False
+        self.last_event_at = now
+        dt = now - self.last_update_at
+        if dt >= 0.25:
+            inst_speed = max(0.0, (self.loaded - self.last_loaded) / dt)
+            if self.speed_bps <= 0:
+                self.speed_bps = inst_speed
+            else:
+                self.speed_bps = self.speed_bps * 0.65 + inst_speed * 0.35
+            self.last_update_at = now
+            self.last_loaded = self.loaded
+        elif self.speed_bps <= 0:
+            elapsed = now - self.started_at
+            delta = self.loaded - self.initial_loaded
+            if elapsed > 0.05 and delta > 0:
+                self.speed_bps = float(delta) / elapsed
+        return True
+
+
+def _make_nc_delegate(plugin: "LiveDownloadIslandPlugin"):
+    class _TransferNotificationDelegate(dynamic_proxy(NotificationCenter.NotificationCenterDelegate)):
+        def __init__(self):
+            super().__init__()
+
+        def didReceivedNotification(self, event_id, account, args):
+            try:
+                plugin.handle_nc_event(event_id, account, args)
+            except Exception as exc:
+                plugin.logger.exception("Error handling NotificationCenter event %s: %s", event_id, exc)
+
+    return _TransferNotificationDelegate()
+
+
+class _ActionBroadcastHook(MethodHook):
+    def __init__(self, plugin: "LiveDownloadIslandPlugin"):
+        self._plugin = plugin
+
+    def before_hooked_method(self, param):
+        try:
+            # BroadcastReceiver.onReceive(Context context, Intent intent)
+            intent = param.args[1] if param.args and len(param.args) > 1 else None
+            if intent is None:
+                return
+            action = str(intent.getAction() or "")
+            if action in (ACTION_PAUSE_RESUME, ACTION_CANCEL):
+                self._plugin.handle_island_action(action)
+                param.setResult(None)
+        except Exception as exc:
+            self._plugin.logger.warning("Broadcast hook error: %s", exc)
+
+
+class LiveDownloadIslandPlugin(BasePlugin):
+    def __init__(self):
+        super().__init__()
+        self._lock = threading.Lock()
+        self._post_lock = threading.Lock()
+        self._transfers: Dict[str, _TransferState] = {}
+        self._suppress_progress_until: Dict[str, float] = {}
+        self._transfer_cancel_gen: int = 0
+        self._name_cache: Dict[str, str] = {}
+        self._delegates: Dict[int, Any] = {}
+        self._last_notify_at: float = 0.0
+        self._hide_timer_gen: int = 0
+        self._inactivity_gen: int = 0
+        self._channel_created: bool = False
+        self._progress_style_cls = None
+        self._segment_cls = None
+        self._seen_events: int = 0
+        self._last_event_summary: str = "—"
+        self._intent_unhook = None
+        self._receiver_class_name = "org.telegram.messenger.NotificationDismissReceiver"
+        self._test_cancelled = False
+        self._test_paused = False
+        self._test_direction = "dl"
+        self._test_running = False
+        self._contract_posted = False
+        self._fg_hidden: bool = False
+        self._fg_watch_gen: int = 0
+        self._fg_watch_scheduled: bool = False
+        self._cancel_contract_gens: Dict[int, int] = {}
+        self._incoming_gen: int = 0
+        self._incoming_posted: bool = False
+        self._tracker_icon = None
+
+    # ------------------------------------------------------------------
+    # Localization
+    # ------------------------------------------------------------------
+
+    def _detect_lang(self) -> str:
+        choice = int(self.get_setting("lang_mode", 0))
+        if choice == 1:
+            return "uk"
+        if choice == 2:
+            return "ru"
+        if choice == 3:
+            return "en"
+        try:
+            lc = LocaleController.getInstance()
+            if lc is not None:
+                loc = lc.getCurrentLocale()
+                if loc is not None:
+                    code = str(loc.getLanguage() or "").lower()
+                    if code.startswith("uk") or code.startswith("ua"):
+                        return "uk"
+                    if code.startswith("ru"):
+                        return "ru"
+                    if code.startswith("en"):
+                        return "en"
+        except Exception:
+            pass
+        try:
+            code = str(Locale.getDefault().getLanguage() or "").lower()
+            if code.startswith("uk") or code.startswith("ua"):
+                return "uk"
+            if code.startswith("ru"):
+                return "ru"
+        except Exception:
+            pass
+        return "en"
+
+    def _t(self, key: str) -> str:
+        lang = self._detect_lang()
+        return I18N.get(lang, I18N["en"]).get(key, I18N["en"].get(key, key))
+
+    # ------------------------------------------------------------------
+    # Lifecycle
+    # ------------------------------------------------------------------
+
+    def on_plugin_load(self):
+        self._ensure_notification_channel()
+        self._cache_progress_style_classes()
+        self._clear_stale_notifications()
+        run_on_ui_thread(self._register_observers)
+        self._hook_action_receiver()
+        self.logger.info(
+            "Live Download Island v%s loaded (SDK_INT=%s, lang=%s)",
+            __version__,
+            Build.VERSION.SDK_INT,
+            self._detect_lang(),
+        )
+
+    def on_plugin_unload(self):
+        run_on_ui_thread(self._unregister_observers)
+        if self._intent_unhook:
+            try:
+                if isinstance(self._intent_unhook, (list, tuple)):
+                    for u in self._intent_unhook:
+                        self.unhook_method(u)
+                else:
+                    self.unhook_method(self._intent_unhook)
+            except Exception:
+                pass
+            self._intent_unhook = None
+        self._receiver_class_name = "org.telegram.messenger.NotificationDismissReceiver"
+        with self._lock:
+            self._hide_timer_gen += 1
+            self._inactivity_gen += 1
+            self._incoming_gen += 1
+            self._incoming_posted = False
+            self._contract_posted = False
+            self._transfers.clear()
+            self._fg_hidden = False
+            self._reset_foreground_watch_locked()
+        self._clear_stale_notifications()
+        self.logger.info("Live Download Island unloaded")
+
+    def _hook_action_receiver(self):
+        try:
+            cls = jclass("java.lang.Class")
+            ctx_java_cls = cls.forName("android.content.Context")
+            intent_java_cls = cls.forName("android.content.Intent")
+            for receiver_name in (
+                "org.telegram.messenger.NotificationDismissReceiver",
+                "org.telegram.messenger.PopupReplyReceiver",
+            ):
+                try:
+                    recv_cls = cls.forName(receiver_name)
+                    method = recv_cls.getDeclaredMethod("onReceive", ctx_java_cls, intent_java_cls)
+                    method.setAccessible(True)
+                    self._intent_unhook = self.hook_method(method, _ActionBroadcastHook(self), priority=50)
+                    self._receiver_class_name = receiver_name
+                    self.logger.info("Hooked background receiver: %s", receiver_name)
+                    return
+                except Exception:
+                    continue
+        except Exception as exc:
+            self.logger.warning("Could not hook background receiver: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Settings UI with Sub-pages
+    # ------------------------------------------------------------------
+
+    def create_settings(self) -> List[Any]:
+        return [
+            Header(text=self._t("header_main")),
+            Switch(
+                key="enabled",
+                text=self._t("enabled"),
+                default=True,
+                subtext=self._t("enabled_sub"),
+                icon="msg_notifications",
+            ),
+            Selector(
+                key="lang_mode",
+                text=self._t("lang"),
+                default=0,
+                items=self._t("lang_items").split("|"),
+                icon="msg_translate",
+                on_change=lambda val: self.set_setting("lang_mode", val, reload_settings=True),
+            ),
+            Divider(),
+            Header(text=self._t("header_pages")),
+            self._page_row("page_transfers", "msg_download", self._build_transfers_settings),
+            self._page_row("page_incoming", "msg_list", self._build_incoming_settings),
+            self._page_row("page_display", "msg_palette", self._build_display_settings),
+            self._page_row("page_actions", "msg_settings", self._build_actions_settings),
+            self._page_row("page_test", "msg_speed", self._build_test_settings),
+            self._page_row("page_guide", "msg_info", self._build_help_settings),
+        ]
+
+    def _page_row(self, key: str, icon: str, builder) -> Any:
+        return Text(
+            text=self._t(key),
+            subtext=self._t(key + "_sub"),
+            icon=icon,
+            create_sub_fragment=builder,
+        )
+
+    def _build_transfers_settings(self) -> List[Any]:
+        return [
+            Header(text=self._t("header_transfers")),
+            Switch(key="track_downloads", text=self._t("track_dl"), default=True, icon="msg_download"),
+            Switch(key="track_uploads", text=self._t("track_ul"), default=True, icon="msg_send"),
+            Divider(),
+            Header(text=self._t("header_filters")),
+            Switch(
+                key="skip_stickers_cache",
+                text=self._t("skip_cache"),
+                default=True,
+                subtext=self._t("skip_cache_sub"),
+                icon="msg_sticker",
+            ),
+            Input(
+                key="min_size_mb",
+                text=self._t("min_size_mb"),
+                default=DEFAULT_MIN_SIZE_MB,
+                subtext=self._t("min_size_mb_sub"),
+                icon="msg_storage",
+            ),
+            Divider(),
+            Header(text=self._t("header_timings")),
+            Input(
+                key="update_interval_ms",
+                text=self._t("update_interval"),
+                default=DEFAULT_UPDATE_INTERVAL_MS,
+                subtext=self._t("update_interval_sub"),
+                icon="msg_speed",
+            ),
+            Input(
+                key="inactivity_timeout_sec",
+                text=self._t("inactivity_timeout"),
+                default=DEFAULT_INACTIVITY_TIMEOUT_SEC,
+                subtext=self._t("inactivity_timeout_sub"),
+                icon="msg_timer",
+            ),
+            Input(
+                key="auto_hide_sec",
+                text=self._t("auto_hide"),
+                default=DEFAULT_AUTO_HIDE_SEC,
+                subtext=self._t("auto_hide_sub"),
+                icon="msg_clear",
+            ),
+        ]
+
+    def _build_incoming_settings(self) -> List[Any]:
+        return [
+            Header(text=self._t("header_incoming")),
+            Switch(
+                key="incoming_enabled",
+                text=self._t("incoming_enabled"),
+                default=True,
+                subtext=self._t("incoming_enabled_sub"),
+                icon="msg_notifications",
+            ),
+            Input(
+                key="incoming_timeout_sec",
+                text=self._t("incoming_timeout"),
+                default=DEFAULT_INCOMING_TIMEOUT_SEC,
+                subtext=self._t("incoming_timeout_sub"),
+                icon="msg_timer",
+            ),
+            Switch(
+                key="incoming_only_when_background",
+                text=self._t("incoming_only_bg"),
+                default=True,
+                subtext=self._t("incoming_only_bg_sub"),
+                icon="msg_notifications",
+            ),
+            Switch(
+                key="incoming_only_private",
+                text=self._t("incoming_only_private"),
+                default=False,
+                subtext=self._t("incoming_only_private_sub"),
+                icon="msg_secret",
+            ),
+            Switch(
+                key="incoming_ignore_muted",
+                text=self._t("incoming_ignore_muted"),
+                default=True,
+                subtext=self._t("incoming_ignore_muted_sub"),
+                icon="msg_block",
+            ),
+        ]
+
+    def _build_display_settings(self) -> List[Any]:
+        return [
+            Header(text=self._t("header_display")),
+            Switch(key="show_filename", text=self._t("show_filename"), default=True, icon="msg_media"),
+            Switch(
+                key="show_ext_in_body",
+                text=self._t("show_ext_in_body"),
+                default=True,
+                subtext=self._t("show_ext_in_body_sub"),
+                icon="msg_copy",
+            ),
+            Switch(
+                key="show_file_count",
+                text=self._t("show_file_count"),
+                default=True,
+                subtext=self._t("show_file_count_sub"),
+                icon="msg_list",
+            ),
+            Switch(key="show_bytes", text=self._t("show_bytes"), default=True, icon="msg_storage"),
+            Switch(key="show_percent", text=self._t("show_percent"), default=True, icon="msg_info"),
+            Switch(key="show_speed", text=self._t("show_speed"), default=True, icon="msg_speed"),
+            Switch(key="show_eta", text=self._t("show_eta"), default=True, icon="msg_timer"),
+            Divider(),
+            Header(text=self._t("header_chip")),
+            Selector(
+                key="chip_mode",
+                text=self._t("chip_mode"),
+                default=0,
+                items=self._t("chip_items").split("|"),
+                icon="msg_palette",
+            ),
+        ]
+
+    def _build_actions_settings(self) -> List[Any]:
+        return [
+            Header(text=self._t("header_actions")),
+            Switch(
+                key="show_pause_resume_btn",
+                text=self._t("show_pause_btn"),
+                default=True,
+                subtext=self._t("show_pause_btn_sub"),
+                icon="msg_pause",
+            ),
+            Switch(key="show_cancel_btn", text=self._t("show_cancel_btn"), default=True, icon="msg_clear"),
+            Divider(),
+            Switch(
+                key="use_progress_style",
+                text=self._t("use_progress_style"),
+                default=True,
+                subtext=self._t("use_progress_style_sub"),
+                icon="msg_settings",
+            ),
+            Switch(
+                key="suppress_duplicates",
+                text=self._t("suppress_dup"),
+                default=True,
+                subtext=self._t("suppress_dup_sub"),
+                icon="msg_notifications",
+            ),
+        ]
+
+    def _build_test_settings(self) -> List[Any]:
+        return [
+            Header(text=self._t("header_test")),
+            Text(
+                text=self._t("test_dl"),
+                subtext=self._t("test_dl_sub"),
+                icon="msg_download",
+                accent=True,
+                on_click=lambda view=None: self._on_test_transfer("dl"),
+            ),
+            Text(
+                text=self._t("test_ul"),
+                subtext=self._t("test_ul_sub"),
+                icon="msg_send",
+                accent=True,
+                on_click=lambda view=None: self._on_test_transfer("ul"),
+            ),
+            Text(
+                text=self._t("hide_now"),
+                icon="msg_clear",
+                red=True,
+                on_click=lambda view=None: self._on_hide_now(),
+            ),
+            Divider(),
+            Text(
+                text=self._t("diagnostics"),
+                subtext=self._get_status_summary(),
+                icon="msg_info",
+                on_click=self._on_check_status,
+            ),
+        ]
+
+    def _build_help_settings(self) -> List[Any]:
+        return [
+            Header(text=self._t("header_guide")),
+            Text(text=self._t("guide_step1_title"), subtext=self._t("guide_step1_sub"), icon="msg_download"),
+            Text(text=self._t("guide_step2_title"), subtext=self._t("guide_step2_sub"), icon="msg_notifications"),
+            Text(text=self._t("guide_step3_title"), subtext=self._t("guide_step3_sub"), icon="msg_settings"),
+            Text(text=self._t("guide_step4_title"), subtext=self._t("guide_step4_sub"), icon="msg_speed"),
+            Text(
+                text=self._t("open_bridge"),
+                subtext=self._t("open_bridge_sub"),
+                icon="msg_send",
+                accent=True,
+                on_click=lambda view=None: self._open_bridge(),
+            ),
+            Divider(),
+            Header(text=self._t("header_about")),
+            Text(text=self._t("about_version"), subtext=str(__version__), icon="msg_info"),
+            Text(
+                text=self._t("guide_source_title"),
+                subtext=self._t("guide_source_sub"),
+                icon="msg_copy",
+                accent=True,
+                on_click=lambda view=None: self._open_url(BRIDGE_SOURCE_URL),
+            ),
+        ]
+
+    def _open_bridge(self):
+        try:
+            ctx = self._get_context()
+            if ctx is None:
+                return
+            intent = ctx.getPackageManager().getLaunchIntentForPackage(BRIDGE_PACKAGE)
+            if intent is None:
+                self._open_url(BRIDGE_SOURCE_URL)
+                return
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(intent)
+        except Exception as exc:
+            self.logger.warning("Failed to open bridge: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Observers (UI Thread)
+    # ------------------------------------------------------------------
+
+    def _event_ids(self) -> List[int]:
+        ids = []
+        for name in (
+            "fileLoadProgressChanged",
+            "fileLoaded",
+            "fileLoadFailed",
+            "fileUploadProgressChanged",
+            "fileUploaded",
+            "fileUploadFailed",
+            "didReceiveNewMessages",
+        ):
+            eid = getattr(NotificationCenter, name, None)
+            if eid is not None:
+                ids.append(int(eid))
+        return ids
+
+    def _register_observers(self):
+        self._unregister_observers()
+        event_ids = self._event_ids()
+        max_accounts = int(getattr(UserConfig, "MAX_ACCOUNT_COUNT", 4))
+        for account in range(max_accounts):
+            try:
+                user_cfg = UserConfig.getInstance(account)
+                if not user_cfg or not user_cfg.isClientActivated():
+                    continue
+                nc = get_notification_center(account)
+                if not nc:
+                    continue
+                delegate = _make_nc_delegate(self)
+                for eid in event_ids:
+                    nc.addObserver(delegate, eid)
+                self._delegates[account] = delegate
+            except Exception as exc:
+                self.logger.warning("Failed to attach observers for account %s: %s", account, exc)
+
+    def _unregister_observers(self):
+        event_ids = self._event_ids()
+        for account, delegate in list(self._delegates.items()):
+            try:
+                nc = get_notification_center(account)
+                if nc:
+                    for eid in event_ids:
+                        nc.removeObserver(delegate, eid)
+            except Exception:
+                pass
+        self._delegates.clear()
+
+    # ------------------------------------------------------------------
+    # Real Filename / Document Lookup
+    # ------------------------------------------------------------------
+
+    def _resolve_document_info(self, account: int, location: str):
+        base = _human_file_name(location)
+        doc_found = None
+        msg_found = None
+        real_name = self._name_cache.get(location)
+
+        try:
+            dc = DownloadController.getInstance(account)
+            if dc is not None:
+                for list_name in ("downloadingFiles", "recentDownloadingFiles"):
+                    msg_list = getattr(dc, list_name, None)
+                    if msg_list is None:
+                        continue
+                    size = int(msg_list.size())
+                    for idx in range(size):
+                        msg = msg_list.get(idx)
+                        if msg is None:
+                            continue
+                        doc = msg.getDocument()
+                        if doc is None:
+                            continue
+                        attach = str(FileLoader.getAttachFileName(doc) or "")
+                        if attach and (attach == base or attach == location or base.startswith(attach.rsplit(".", 1)[0])):
+                            doc_found = doc
+                            msg_found = msg
+                            if not real_name:
+                                real_name = str(FileLoader.getDocumentFileName(doc) or "").strip()
+                            break
+                    if doc_found is not None:
+                        break
+                if doc_found is None:
+                    loading_map = getattr(dc, "loadingFileMessages", None)
+                    if loading_map is not None:
+                        msg = loading_map.get(base) or loading_map.get(location)
+                        if msg is not None:
+                            doc = msg.getDocument()
+                            if doc is not None:
+                                doc_found = doc
+                                msg_found = msg
+                                if not real_name:
+                                    real_name = str(FileLoader.getDocumentFileName(doc) or "").strip()
+        except Exception:
+            pass
+
+        if real_name:
+            self._name_cache[location] = real_name
+        return (real_name or base), doc_found, msg_found
+
+    # ------------------------------------------------------------------
+    # Interactive Island Actions (Pause / Resume / Cancel)
+    # ------------------------------------------------------------------
+
+    def handle_island_action(self, action: str):
+        if action == ACTION_CANCEL:
+            self._test_cancelled = True
+            with self._lock:
+                items = list(self._transfers.values())
+                now_guard = time.monotonic() + 2.0
+                for st in items:
+                    self._suppress_progress_until[st.key] = now_guard
+                    if st.location and st.location != st.key:
+                        self._suppress_progress_until[st.location] = now_guard
+                self._transfers.clear()
+                self._hide_timer_gen += 1
+                self._inactivity_gen += 1
+                self._fg_hidden = False
+                self._reset_foreground_watch_locked()
+            for st in items:
+                self._cancel_real_transfer(st)
+            self._cancel_notification(force_contract=True)
+
+            return
+
+        if action == ACTION_PAUSE_RESUME:
+            stale = False
+            snapshot = []
+            with self._lock:
+                active = [s for s in self._transfers.values() if not s.done and not s.failed]
+                if any(s.direction == "ul" for s in active):
+                    # Uploads only expose Cancel; ignore stale Pause intents.
+                    return
+                if not active:
+                    if self._test_running:
+                        if self._test_direction == "ul":
+                            return
+                        # Toggle test pause while the test transfer runs.
+                        self._test_paused = not self._test_paused
+                        return
+                    stale = True
+                else:
+                    any_running = any(not s.paused for s in active)
+                    new_paused = any_running
+                    now_mono = time.monotonic()
+                    for st in active:
+                        st.paused = new_paused
+                        st.last_event_at = now_mono
+                        if new_paused:
+                            st.speed_bps = 0.0
+                    snapshot = list(active)
+            if stale:
+                # Stale island action: the transfer is gone. Drop the card
+                # instead of leaving dead buttons on screen.
+                self._cancel_notification(force_contract=True)
+                return
+            for st in snapshot:
+                if new_paused:
+                    self._pause_real_transfer(st)
+                else:
+                    self._resume_real_transfer(st)
+            self._schedule_inactivity_check()
+            self._post_progress_notification(snapshot)
+
+    def _pause_real_transfer(self, st: _TransferState):
+        if st.direction != "dl":
+            # Telegram has no resumable upload pause: cancelFileUpload aborts
+            # the send permanently. Keep uploads alive and pause only their
+            # island progress display so the video/file still sends normally.
+            return
+
+        def _do():
+            try:
+                fl = FileLoader.getInstance(st.account)
+                if fl is None:
+                    return
+                doc = st.doc
+                if doc is None:
+                    _, doc, _ = self._resolve_document_info(st.account, st.location)
+                if doc is not None:
+                    fl.cancelLoadFile(doc)
+            except Exception as exc:
+                self.logger.warning("Failed to pause download %s: %s", st.location, exc)
+
+        run_on_ui_thread(_do)
+
+
+    def _cancel_real_transfer(self, st: _TransferState):
+        def _do():
+            try:
+                fl = FileLoader.getInstance(st.account)
+                if fl is None:
+                    return
+                if st.direction == "dl":
+                    doc = st.doc
+                    if doc is None:
+                        _, doc, _ = self._resolve_document_info(st.account, st.location)
+                    if doc is not None:
+                        fl.cancelLoadFile(doc)
+                elif st.direction == "ul":
+                    fl.cancelFileUpload(st.location, False)
+            except Exception as exc:
+                self.logger.warning("Failed to cancel %s %s: %s", st.direction, st.location, exc)
+
+        run_on_ui_thread(_do)
+
+    def _resume_real_transfer(self, st: _TransferState):
+        def _do():
+            try:
+                fl = FileLoader.getInstance(st.account)
+                if fl is None:
+                    return
+                if st.direction == "dl":
+                    doc = st.doc
+                    msg_obj = st.msg_obj
+                    if doc is None:
+                        _, doc, msg_obj = self._resolve_document_info(st.account, st.location)
+                    if doc is not None:
+                        fl.loadFile(doc, msg_obj, FileLoader.PRIORITY_NORMAL, 0)
+            except Exception as exc:
+                self.logger.warning("Failed to resume %s %s: %s", st.direction, st.location, exc)
+
+        run_on_ui_thread(_do)
+
+    # ------------------------------------------------------------------
+    # Event Handling
+    # ------------------------------------------------------------------
+
+    def handle_nc_event(self, event_id: int, account: int, args: Any):
+        if not self.get_setting("enabled", True):
+            return
+        if args is None or len(args) == 0 or args[0] is None:
+            return
+
+        eid = _to_int(event_id, -1)
+        if eid == getattr(NotificationCenter, "didReceiveNewMessages", -999):
+            self._handle_incoming_event(account, args)
+            return
+        location = str(args[0])
+        if self._should_ignore_location(location):
+            return
+
+        now = time.monotonic()
+
+        if eid == getattr(NotificationCenter, "fileLoadProgressChanged", -999):
+            if not self.get_setting("track_downloads", True):
+                return
+            self._handle_progress("dl", account, location, args, now)
+        elif eid == getattr(NotificationCenter, "fileLoaded", -999):
+            self._handle_finish("dl", account, location, failed=False)
+        elif eid == getattr(NotificationCenter, "fileLoadFailed", -999):
+            self._handle_finish("dl", account, location, failed=True)
+        elif eid == getattr(NotificationCenter, "fileUploadProgressChanged", -999):
+            if not self.get_setting("track_uploads", True):
+                return
+            self._handle_progress("ul", account, location, args, now)
+        elif eid == getattr(NotificationCenter, "fileUploaded", -999):
+            self._handle_finish("ul", account, location, failed=False)
+        elif eid == getattr(NotificationCenter, "fileUploadFailed", -999):
+            self._handle_finish("ul", account, location, failed=True)
+
+    def _handle_progress(self, direction: str, account: int, location: str, args: Any, now: float):
+        loaded = _to_int(args[1], 0) if len(args) > 1 else 0
+        total = _to_int(args[2], 0) if len(args) > 2 else 0
+
+        real_name, doc, msg_obj = self._resolve_document_info(account, location)
+        self._seen_events += 1
+        self._last_event_summary = f"{direction.upper()} {real_name} ({loaded}/{total})"
+
+        min_mb = _parse_float(
+            self.get_setting("min_size_mb", DEFAULT_MIN_SIZE_MB),
+            float(DEFAULT_MIN_SIZE_MB),
+            0.0,
+            10240.0,
+        )
+        min_bytes = int(min_mb * 1024 * 1024)
+        if total > 0 and total < min_bytes:
+            return
+        if total <= 0 and min_bytes > 0 and loaded < min_bytes:
+            return
+
+        key = f"{direction}:{account}:{location}"
+        paused_state = False
+        changed = False
+        with self._lock:
+            until = self._suppress_progress_until.get(key)
+            if until is None:
+                until = self._suppress_progress_until.get(location)
+            if until is not None:
+                if now < until:
+                    # Late progress tick from a transfer the user cancelled.
+                    return
+                self._suppress_progress_until.pop(key, None)
+                if until == self._suppress_progress_until.get(location):
+                    self._suppress_progress_until.pop(location, None)
+            state = self._transfers.get(key)
+            # Telegram can emit a late progress tick after fileUploaded /
+            # fileLoaded. Do not resurrect a finished transfer, otherwise the
+            # hide timer is cancelled and the island stays at 100% forever.
+            if (
+                state is not None
+                and state.done
+                and state.total > 0
+                and loaded >= state.total
+            ):
+                return
+            self._hide_timer_gen += 1
+            if state is None:
+                self._fg_hidden = False
+                state = _TransferState(key, location, real_name, direction, account, loaded, total, now)
+                state.doc = doc
+                state.msg_obj = msg_obj
+                self._transfers[key] = state
+                changed = True
+            else:
+                if real_name and real_name != _human_file_name(location):
+                    state.display_name = real_name
+                if doc is not None:
+                    state.doc = doc
+                if msg_obj is not None:
+                    state.msg_obj = msg_obj
+                if state.paused:
+                    # Uploads continue in the background while their island
+                    # progress is paused; do not auto-unpause on progress.
+                    paused_state = True
+                    if loaded >= 0:
+                        state.loaded = max(state.loaded, loaded)
+                    if total > 0:
+                        state.total = total
+                    state.last_event_at = now
+                else:
+                    state.done = False
+                    state.failed = False
+                    changed = state.update(loaded, total, now)
+
+        if not paused_state and changed:
+            # Repeated progress ticks with the same loaded/total bytes do not
+            # reset the inactivity timer, so a stalled transfer is cleaned up
+            # even if Telegram keeps sending identical progress events.
+            self._schedule_inactivity_check()
+            self._maybe_post_notification(force=False)
+
+    def _handle_finish(self, direction: str, account: int, location: str, failed: bool):
+        key = f"{direction}:{account}:{location}"
+        with self._lock:
+            state = self._transfers.get(key)
+            if state is None:
+                return
+            # Pausing a download cancels FileLoader's download, which reports
+            # fileLoadFailed; keep showing the paused island until the user
+            # resumes or cancels instead of hiding it.
+            if state.paused and failed and direction == "dl":
+                return
+            state.paused = False
+            if failed:
+                state.failed = True
+            else:
+                state.done = True
+                if state.total > 0:
+                    state.loaded = state.total
+            self._maybe_schedule_finish_locked(key, failed=failed)
+
+    def _should_ignore_location(self, location: str) -> bool:
+        if self.get_setting("skip_stickers_cache", True):
+            if location.lower().endswith(SKIP_EXTENSIONS):
+                return True
+        return False
+
+    def _schedule_inactivity_check(self):
+        timeout_sec = _parse_int(
+            self.get_setting("inactivity_timeout_sec", DEFAULT_INACTIVITY_TIMEOUT_SEC),
+            int(DEFAULT_INACTIVITY_TIMEOUT_SEC),
+            0,
+            600,
+        )
+        if timeout_sec <= 0:
+            return
+        with self._lock:
+            self._inactivity_gen += 1
+            gen = self._inactivity_gen
+        self._schedule_plugin_fn(lambda: self._check_inactivity(gen, timeout_sec), timeout_sec * 1000)
+
+    def _check_inactivity(self, expected_gen: int, timeout_sec: int):
+        with self._lock:
+            if expected_gen != self._inactivity_gen:
+                return
+            now = time.monotonic()
+            active = [
+                s for s in self._transfers.values()
+                if not s.done and not s.failed and not s.paused
+            ]
+            if not active:
+                return
+            # Hide once all running transfers have had no progress updates
+            # for timeout_sec (timer fired via daemon timer, independent of
+            # the delayed plugin queue).
+            if any((now - s.last_event_at) < timeout_sec for s in active):
+                return
+            self._transfers.clear()
+            self._fg_hidden = False
+            self._reset_foreground_watch_locked()
+        self._cancel_notification(force_contract=True)
+
+    def _maybe_schedule_finish_locked(self, key: str, failed: bool):
+        active = [s for s in self._transfers.values() if not s.done and not s.failed]
+        if active:
+            self._transfers.pop(key, None)
+            self._schedule_plugin_fn(lambda: self._maybe_post_notification(force=True), 0)
+            return
+
+        # All transfers finished (or failed). Remove the progress island
+        # immediately and do not leave a "file downloaded" card behind in the
+        # notification shade.
+        self._transfers.clear()
+        self._fg_hidden = False
+        self._reset_foreground_watch_locked()
+        self._schedule_plugin_fn(lambda: self._cancel_notification(True), 0)
+
+    def _deferred_cancel(self, expected_gen: int):
+        with self._lock:
+            if expected_gen != self._hide_timer_gen:
+                return
+            if any(not s.done and not s.failed for s in self._transfers.values()):
+                return
+        with self._lock:
+            if expected_gen != self._hide_timer_gen:
+                return
+            if any(not s.done and not s.failed for s in self._transfers.values()):
+                return
+            self._transfers.clear()
+            self._fg_hidden = False
+            self._reset_foreground_watch_locked()
+        self._cancel_notification()
+
+    # ------------------------------------------------------------------
+    # Settings Actions
+    # ------------------------------------------------------------------
+
+    def _get_status_summary(self) -> str:
+        sdk = int(Build.VERSION.SDK_INT)
+        return (
+            f"API {sdk} • Lang: {self._detect_lang()} • Observers: {len(self._delegates)} • "
+            f"Events: {self._seen_events} • Last: {self._last_event_summary}"
+        )
+
+    def _on_check_status(self, view=None):
+        status = self._get_status_summary()
+        try:
+            BulletinHelper.show_info(status)
+        except Exception:
+            self.logger.info(status)
+
+    def _on_hide_now(self):
+        self._test_cancelled = True
+        with self._lock:
+            self._hide_timer_gen += 1
+            self._inactivity_gen += 1
+            self._incoming_gen += 1
+            self._transfers.clear()
+            self._fg_hidden = False
+            self._reset_foreground_watch_locked()
+        self._clear_stale_notifications()
+
+
+    def _on_test_transfer(self, direction: str):
+        self._test_cancelled = False
+        self._test_paused = False
+        self._test_direction = str(direction)
+        self._test_running = True
+
+        threading.Thread(
+            target=self._run_test_transfer,
+            args=(direction,),
+            daemon=True,
+        ).start()
+
+    def _run_test_transfer(self, direction: str):
+        try:
+            total = 50 * 1024 * 1024
+            steps = 10
+            fake_name = "Test_Upload_50MB.zip" if direction == "ul" else "Test_Download_50MB.zip"
+            state = _TransferState(f"test:{direction}", fake_name, fake_name, direction, 0, 0, total, time.monotonic())
+            state.speed_bps = float(total) / 5.0
+
+            step = 1
+            while step <= steps:
+                if self._test_cancelled:
+                    self._cancel_notification(force_contract=True)
+                    return
+                state.paused = self._test_paused
+                if self._test_paused:
+                    self._post_progress_notification([state], ignore_only_bg=True)
+                    time.sleep(0.3)
+                    continue
+                loaded = int(total * (step / steps))
+                state.loaded = loaded
+                state.last_event_at = time.monotonic()
+                state.last_update_at = state.last_event_at
+                state.last_loaded = loaded
+                self._post_progress_notification([state], ignore_only_bg=True)
+                time.sleep(0.5)
+                step += 1
+
+            if self._test_cancelled:
+                self._cancel_notification(force_contract=True)
+                return
+            state.done = True
+            # The test transfer also ends cleanly without a lingering
+            # "downloaded" notification.
+            self._cancel_notification(force_contract=True)
+        finally:
+            self._test_running = False
+            self._test_paused = False
+
+    # ------------------------------------------------------------------
+    # Android Notification / ProgressStyle + Actions
+    # ------------------------------------------------------------------
+
+    def _get_context(self) -> Optional[Context]:
+        return ApplicationLoader.applicationContext
+
+    def _open_url(self, url: str):
+        try:
+            ctx = self._get_context()
+            if ctx is None:
+                return
+            intent = Intent(Intent.ACTION_VIEW)
+            intent.setData(Uri.parse(str(url)))
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(intent)
+        except Exception as exc:
+            self.logger.warning("Failed to open URL %s: %s", url, exc)
+
+    def _get_notification_manager(self) -> Optional[NotificationManager]:
+        ctx = self._get_context()
+        return ctx.getSystemService(Context.NOTIFICATION_SERVICE) if ctx else None
+
+    def _ensure_notification_channel(self):
+        if self._channel_created or Build.VERSION.SDK_INT < 26:
+            return
+        nm = self._get_notification_manager()
+        if not nm:
+            return
+        channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT)
+        channel.setDescription("Live download and upload progress")
+        channel.setSound(None, None)
+        channel.enableVibration(False)
+        channel.setShowBadge(False)
+        nm.createNotificationChannel(channel)
+        control = NotificationChannel(
+            CONTROL_CHANNEL_ID,
+            CONTROL_CHANNEL_NAME,
+            NotificationManager.IMPORTANCE_MIN,
+        )
+        control.setDescription("Silent island cancel contract")
+        control.setSound(None, None)
+        control.enableVibration(False)
+        control.setShowBadge(False)
+        nm.createNotificationChannel(control)
+        self._channel_created = True
+
+    def _cache_progress_style_classes(self):
+        if Build.VERSION.SDK_INT < 36:
+            return
+        try:
+            self._progress_style_cls = jclass("android.app.Notification$ProgressStyle")
+            self._segment_cls = jclass("android.app.Notification$ProgressStyle$Segment")
+        except Exception:
+            self._progress_style_cls = None
+            self._segment_cls = None
+
+    def _get_tracker_icon(self):
+        if self._tracker_icon is not None:
+            return self._tracker_icon
+        try:
+            Bitmap = jclass("android.graphics.Bitmap")
+            Canvas = jclass("android.graphics.Canvas")
+            Paint = jclass("android.graphics.Paint")
+            RectF = jclass("android.graphics.RectF")
+            Icon = jclass("android.graphics.drawable.Icon")
+            config = jclass("android.graphics.Bitmap$Config").ARGB_8888
+            bmp = Bitmap.createBitmap(24, 24, config)
+            canvas = Canvas(bmp)
+            paint = Paint()
+            paint.setAntiAlias(True)
+            paint.setColor(Color.WHITE)
+            # Rounded vertical MD3-style line instead of the system arrow.
+            canvas.drawRoundRect(RectF(9.0, 3.0, 15.0, 21.0), 3.0, 3.0, paint)
+            self._tracker_icon = Icon.createWithBitmap(bmp)
+            return self._tracker_icon
+        except Exception as exc:
+            self.logger.warning("Failed to create MD3 tracker icon: %s", exc)
+            return None
+
+    def _make_action_intent(self, ctx: Context, action: str, req_code: int) -> Optional[PendingIntent]:
+        try:
+            recv_name = getattr(self, "_receiver_class_name", "org.telegram.messenger.NotificationDismissReceiver")
+            intent = Intent(ctx, jclass(recv_name))
+            intent.setAction(action)
+            intent.setPackage(ctx.getPackageName())
+            flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            return PendingIntent.getBroadcast(ctx, req_code, intent, flags)
+        except Exception as exc:
+            self.logger.warning("Failed to build broadcast PendingIntent: %s", exc)
+            return None
+
+    def _make_content_intent(self, ctx: Context) -> Optional[PendingIntent]:
+        try:
+            pm = ctx.getPackageManager()
+            launch = pm.getLaunchIntentForPackage(ctx.getPackageName())
+            if not launch:
+                return None
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            return PendingIntent.getActivity(ctx, NOTIFICATION_ID, launch, flags)
+        except Exception:
+            return None
+
+    def _suppress_duplicate_progress_notifications(self, nm: NotificationManager):
+        if not self.get_setting("suppress_duplicates", True) or Build.VERSION.SDK_INT < 23:
+            return
+        try:
+            active = nm.getActiveNotifications()
+            if active is None:
+                return
+            for sbn in active:
+                if sbn is None:
+                    continue
+                nid = int(sbn.getId())
+                if nid == NOTIFICATION_ID:
+                    continue
+                notif = sbn.getNotification()
+                if notif is None or notif.extras is None:
+                    continue
+                cat = str(notif.category or "")
+                max_prog = int(notif.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0))
+                is_indet = bool(notif.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, False))
+                if cat == Notification.CATEGORY_PROGRESS or max_prog > 0 or is_indet:
+                    tag = sbn.getTag()
+                    if tag is not None:
+                        nm.cancel(str(tag), nid)
+                    else:
+                        nm.cancel(nid)
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # Foreground / background island gating
+    # ------------------------------------------------------------------
+
+    def _foreground_gating_enabled(self) -> bool:
+        # Foreground hiding applies only to incoming message cards. Download
+        # and upload cards may appear while Telegram is open.
+        return bool(self.get_setting("incoming_only_when_background", True))
+
+    def _reset_foreground_watch_locked(self):
+        self._fg_watch_gen += 1
+        self._fg_watch_scheduled = False
+
+    def _is_app_foreground(self) -> bool:
+        paused = None
+        stopped = None
+        try:
+            paused = bool(ApplicationLoader.mainInterfacePaused)
+            stopped = bool(ApplicationLoader.mainInterfaceStopped)
+        except Exception:
+            pass
+        # Telegram's own UI lifecycle is the fastest signal when resumed.
+        if paused is False and stopped is False:
+            return True
+        ctx = self._get_context()
+        if ctx is not None:
+            try:
+                am = ctx.getSystemService(Context.ACTIVITY_SERVICE)
+                if am is not None:
+                    proc_list = am.getRunningAppProcesses()
+                    if proc_list is not None:
+                        my_pid = int(Process.myPid())
+                        for proc in proc_list:
+                            try:
+                                if proc is not None and int(proc.pid) == my_pid:
+                                    importance = int(proc.importance)
+                                    # Foreground activity (100) or visible UI
+                                    # (200). Foreground-service (125) and
+                                    # top-sleeping (150) have no active UI, so
+                                    # the island may appear while those run.
+                                    return importance <= 200 and importance not in (125, 150)
+                            except Exception:
+                                continue
+            except Exception:
+                pass
+        if paused is not None:
+            return not paused and not stopped
+        # Fail open: if we cannot tell, keep treating the app as visible
+        # so the background-only option never leaks the island inside it.
+        return True
+
+    def _hide_island_for_foreground(self):
+        # Never touch transfer cards here: only incoming message islands are
+        # suppressed while the Telegram client is in the foreground.
+        self._cancel_incoming(emit_contract=True)
+
+    def _schedule_plugin_fn(self, fn, delay_ms: int = 0):
+        """Run a plugin callback after delay_ms on a daemon timer thread.
+
+        Do not bounce these callbacks through PLUGINS_QUEUE: when that queue
+        stalls or is busy (for example during background work), delayed updates
+        and timeout cleanup arrive late or never happen. The callbacks use the
+        plugin's own locks and can safely run from a timer thread.
+        """
+        def _dispatch():
+            try:
+                fn()
+            except Exception as exc:
+                try:
+                    self.logger.warning("Delayed plugin callback failed: %s", exc)
+                except Exception:
+                    pass
+
+        delay = max(0.0, float(delay_ms) / 1000.0)
+        try:
+            timer = threading.Timer(delay, _dispatch)
+            timer.daemon = True
+            timer.start()
+        except Exception as exc:
+            try:
+                self.logger.warning("Timer failed: %s", exc)
+            except Exception:
+                pass
+
+    def _ensure_foreground_watch(self):
+        if not self._foreground_gating_enabled():
+            return
+        with self._lock:
+            if self._fg_watch_scheduled:
+                return
+            if not self._incoming_posted:
+                return
+            self._fg_watch_scheduled = True
+            gen = self._fg_watch_gen
+        self._schedule_plugin_fn(lambda: self._foreground_watch_tick(gen), 500)
+
+    def _foreground_watch_tick(self, expected_gen: int):
+        with self._lock:
+            if expected_gen != self._fg_watch_gen:
+                return
+            self._fg_watch_scheduled = False
+            if not self._foreground_gating_enabled():
+                return
+            incoming_posted = bool(self._incoming_posted)
+        if not incoming_posted:
+            return
+        if self._is_app_foreground():
+            self._cancel_incoming(emit_contract=True)
+            return
+        self._ensure_foreground_watch()
+
+    def _maybe_post_notification(self, force: bool = False):
+        if not self.get_setting("enabled", True):
+            return
+        interval_ms = _parse_int(
+            self.get_setting("update_interval_ms", DEFAULT_UPDATE_INTERVAL_MS), 350, 150, 2000
+        )
+        now = time.monotonic()
+        with self._lock:
+            if not force and (now - self._last_notify_at) * 1000.0 < interval_ms:
+                return
+            active = [s for s in self._transfers.values() if not s.done and not s.failed]
+            if not active:
+                return
+            self._last_notify_at = now
+            snapshot = list(active)
+
+        self._post_progress_notification(snapshot)
+
+    def _source_label(self, ctx: Context) -> str:
+        try:
+            pkg = str(ctx.getPackageName() or "").lower()
+        except Exception:
+            pkg = ""
+        if "extera" in pkg:
+            return "exteraGram"
+        if "ayu" in pkg or "radolyn" in pkg:
+            return "AyuGram"
+        return "AyuGram"
+
+    def _build_contract_extras(
+        self,
+        ctx: Context,
+        mode: str,
+        title: str,
+        subtitle: str,
+        chip: str,
+        progress: int,
+        color: Any,
+        ongoing: bool,
+        keep_actions: bool = True,
+        auto_hide_ms: int = 0,
+        card_id: str = ISLAND_CARD_ID,
+    ) -> Bundle:
+        extras = Bundle()
+        extras.putInt("island.contract_version", 1)
+        extras.putString("island.id", str(card_id or ISLAND_CARD_ID))
+        extras.putString("island.mode", str(mode))
+        extras.putString("island.title", str(title or ""))
+        extras.putString("island.subtitle", str(subtitle or ""))
+        extras.putString("island.chip", str(chip or ""))
+        extras.putInt("island.progress", max(0, min(100, _to_int(progress, 0))))
+        extras.putInt("island.max", 100)
+        extras.putInt("island.color", _to_int(color, _to_int(COLOR_DOWNLOADING, 0)))
+        extras.putBoolean("island.ongoing", bool(ongoing))
+        extras.putLong("island.auto_hide_ms", max(0, _to_int(auto_hide_ms, 0)))
+        extras.putBoolean("island.keep_actions", bool(keep_actions))
+        extras.putString("island.source_label", self._source_label(ctx))
+        return extras
+
+    def _emit_cancel_contract(
+        self,
+        ctx: Context,
+        nm: NotificationManager,
+        force: bool = False,
+        card_id: str = ISLAND_CARD_ID,
+        control_id: int = CANCEL_NOTIFICATION_ID,
+    ):
+        if card_id == ISLAND_CARD_ID and not self._contract_posted and not force:
+            return
+        try:
+            r_drawable = jclass("android.R$drawable")
+            # Use a separate silent control notification ID. Cancelling the
+            # same notification immediately can make the bridge miss the
+            # cancel contract, leaving its card stuck on screen.
+            builder = Notification.Builder(ctx, CONTROL_CHANNEL_ID)
+            builder.setSmallIcon(r_drawable.stat_sys_download_done)
+            builder.setContentTitle(String(""))
+            builder.setOnlyAlertOnce(True)
+            builder.setOngoing(False)
+            builder.setAutoCancel(True)
+            try:
+                builder.setSilent(True)
+                builder.setTimeoutAfter(CANCEL_CONTRACT_TTL_MS)
+            except Exception:
+                pass
+            builder.addExtras(
+                self._build_contract_extras(
+                    ctx,
+                    "cancel",
+                    "",
+                    "",
+                    "",
+                    0,
+                    COLOR_DONE,
+                    False,
+                    keep_actions=False,
+                    card_id=card_id,
+                )
+            )
+            nm.notify(control_id, builder.build())
+            with self._lock:
+                cleanup_gen = self._cancel_contract_gens.get(control_id, 0) + 1
+                self._cancel_contract_gens[control_id] = cleanup_gen
+            self._schedule_plugin_fn(
+                lambda: self._clear_cancel_contract(cleanup_gen, control_id),
+                CANCEL_CONTRACT_TTL_MS,
+            )
+        except Exception as exc:
+            self.logger.warning("Failed to post cancel contract: %s", exc)
+
+    def _clear_cancel_contract(self, expected_gen: int, control_id: int = CANCEL_NOTIFICATION_ID):
+        with self._lock:
+            if expected_gen != self._cancel_contract_gens.get(control_id, 0):
+                return
+        nm = self._get_notification_manager()
+        if nm is None:
+            return
+        try:
+            nm.cancel(control_id)
+        except Exception:
+            pass
+
+    def _upload_media_label(self, state: Optional[_TransferState], completed: bool = False) -> str:
+        if state is None or state.direction != "ul":
+            return ""
+        name = state.display_name or _human_file_name(state.location)
+        kind = _media_kind(name)
+        if not kind:
+            return ""
+        return self._t(("sent_" if completed else "sending_") + kind)
+
+    def _is_video_note_transfer(self, state: Optional[_TransferState]) -> bool:
+        if state is None or state.direction != "dl":
+            return False
+        try:
+            for obj in (
+                state.msg_obj,
+                state.doc,
+                _read_attr(state.msg_obj, ("messageOwner",)),
+            ):
+                if obj is None:
+                    continue
+                for attr in ("isRoundVideo", "round_message", "roundMessage"):
+                    try:
+                        if bool(_read_attr(obj, (attr,))):
+                            return True
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+        name = str(state.display_name or _human_file_name(state.location) or "").lower()
+        return _media_kind(name) == "video" and ("round" in name or "video_note" in name)
+
+    def _download_media_label(self, state: Optional[_TransferState]) -> str:
+        if state is None or state.direction != "dl":
+            return ""
+        if self._is_video_note_transfer(state):
+            return self._t("downloading_video_note")
+        name = state.display_name or _human_file_name(state.location)
+        mime = ""
+        try:
+            mime = str(_read_attr(state.doc, ("getMimeType", "mimeType")) or "")
+            if not mime:
+                mime = str(_read_attr(state.msg_obj, ("getMimeType",)) or "")
+        except Exception:
+            mime = ""
+        if _media_kind(name) == "video" or mime.lower().startswith("video/"):
+            return self._t("downloading_video")
+        return ""
+
+    def _post_progress_notification(self, items: List[_TransferState], ignore_only_bg: bool = False):
+        with self._post_lock:
+            if not ignore_only_bg:
+                with self._lock:
+                    current = self._transfers
+                    items = [
+                        i for i in items
+                        if current.get(i.key) is i and not i.done and not i.failed
+                    ]
+                if not items:
+                    # The transfer was cancelled/finished while this update
+                    # was waiting: never resurrect its island card.
+                    return
+            self._post_progress_notification_locked(items, ignore_only_bg)
+
+    def _post_progress_notification_locked(self, items: List[_TransferState], ignore_only_bg: bool = False):
+        if not self.get_setting("enabled", True):
+            return
+        ctx = self._get_context()
+        nm = self._get_notification_manager()
+        if not ctx or not nm or not items:
+            return
+        self._ensure_notification_channel()
+
+        total_loaded = sum(i.loaded for i in items)
+        total_size = sum(i.total for i in items if i.total > 0)
+        total_speed = sum(i.speed_bps for i in items if not i.paused)
+        indeterminate = total_size <= 0
+        progress_pct = 0 if indeterminate else max(0, min(100, int((total_loaded * 100) // total_size)))
+
+        all_paused = all(i.paused for i in items)
+        has_dl = any(i.direction == "dl" for i in items)
+        has_ul = any(i.direction == "ul" for i in items)
+        is_upload_only = has_ul and not has_dl
+
+        if all_paused:
+            accent_color = COLOR_PAUSED
+        elif is_upload_only:
+            accent_color = COLOR_UPLOADING
+        else:
+            accent_color = COLOR_DOWNLOADING
+
+
+        # Pick most recently updated file when file count is hidden
+        show_file_count = bool(self.get_setting("show_file_count", True))
+        if show_file_count:
+            primary = max(items, key=lambda s: s.total)
+        else:
+            primary = max(items, key=lambda s: s.last_event_at)
+
+        title_parts = []
+        prefix = ""
+        if show_file_count and len(items) > 1:
+            prefix = f"{len(items)} {self._t('files_word')}"
+            title_parts.append(prefix)
+        raw_display_name = primary.display_name or _human_file_name(primary.location)
+        media_label = self._upload_media_label(primary) or self._download_media_label(primary)
+        name_budget = MAX_TITLE_CHARS
+        if prefix:
+            name_budget = max(8, MAX_TITLE_CHARS - len(prefix) - 3)
+        short_name = _shorten_file_name(raw_display_name, name_budget)
+        stem_name, file_ext = _split_name_and_ext(short_name)
+        ext_in_body = (
+            bool(self.get_setting("show_ext_in_body", True))
+            and bool(file_ext)
+            and not media_label
+        )
+        shown_name = stem_name if ext_in_body else short_name
+        if media_label:
+            # Uploads of photos/videos/audio use a clean action label instead
+            # of the technical or numeric filename from the gallery.
+            title_parts.append(media_label)
+        elif self.get_setting("show_filename", True):
+            title_parts.append(shown_name)
+        if title_parts:
+            title = " • ".join(title_parts)
+        else:
+            title = _shorten_file_name(raw_display_name, MAX_TITLE_CHARS)
+
+        # Compute effective speed immediately for ETA
+        effective_speed = total_speed
+        if not all_paused and effective_speed <= 0:
+            now_mono = time.monotonic()
+            for s in items:
+                elapsed = now_mono - s.started_at
+                delta = s.loaded - s.initial_loaded
+                if elapsed > 0.05 and delta > 0:
+                    effective_speed += float(delta) / elapsed
+
+        body_parts = []
+        if all_paused:
+            body_parts.append(self._t("paused"))
+        if self.get_setting("show_bytes", True):
+            if total_size > 0:
+                body_parts.append(f"{_format_bytes(total_loaded)} / {_format_bytes(total_size)}")
+            else:
+                body_parts.append(_format_bytes(total_loaded))
+        if self.get_setting("show_percent", True) and not indeterminate:
+            body_parts.append(f"{progress_pct}%")
+        if self.get_setting("show_speed", True) and not all_paused and effective_speed > 0:
+            body_parts.append(f"{_format_bytes(effective_speed)}/s")
+        eta_hint = ""
+        if self.get_setting("show_eta", True) and not all_paused and effective_speed > 0 and total_size > total_loaded:
+            eta = _format_eta((total_size - total_loaded) / effective_speed)
+            if eta:
+                eta_hint = eta
+                body_parts.append(eta_hint)
+        if ext_in_body:
+            body_parts.insert(0, file_ext)
+        stats_text = " • ".join(body_parts) if body_parts else ""
+
+        chip_mode = int(self.get_setting("chip_mode", 0))
+        if all_paused:
+            chip_text = self._t("paused")
+        elif chip_mode == 1 and effective_speed > 0:
+            chip_text = f"{_format_bytes(effective_speed)}/s"
+        elif chip_mode == 2:
+            chip_text = _format_bytes(total_loaded)
+        elif chip_mode == 3:
+            chip_text = str(len(items))
+        else:
+            chip_text = "..." if indeterminate else f"{progress_pct}%"
+
+        r_drawable = jclass("android.R$drawable")
+        icon_res = r_drawable.stat_sys_upload if is_upload_only else r_drawable.stat_sys_download
+
+        builder = Notification.Builder(ctx, CHANNEL_ID)
+        builder.setSmallIcon(icon_res)
+        # Title is the clean filename; contentText is only the clean stats line.
+        builder.setContentTitle(String(title))
+        builder.setContentText(String(stats_text))
+        # Keep the source notification ongoing while paused too, so Android
+        # keeps the Live Update as a collapsed bubble instead of removing it.
+        builder.setOngoing(True)
+        builder.setOnlyAlertOnce(True)
+        builder.setCategory(Notification.CATEGORY_PROGRESS)
+        builder.setColor(accent_color)
+        builder.setProgress(100, progress_pct, indeterminate and not all_paused)
+
+        content_intent = self._make_content_intent(ctx)
+        if content_intent:
+            builder.setContentIntent(content_intent)
+
+        # Interactive action buttons: Pause/Resume for downloads, Cancel for both.
+        # Uploads only expose Cancel because Telegram cannot pause/resume them.
+        if self.get_setting("show_pause_resume_btn", True) and not has_ul:
+            pr_pi = self._make_action_intent(ctx, ACTION_PAUSE_RESUME, NOTIFICATION_ID + 1)
+            if pr_pi:
+                pr_label = self._t("btn_resume") if all_paused else self._t("btn_pause")
+                pr_icon = r_drawable.ic_media_play if all_paused else r_drawable.ic_media_pause
+                builder.addAction(Notification.Action.Builder(pr_icon, String(pr_label), pr_pi).build())
+
+        if self.get_setting("show_cancel_btn", True):
+            cancel_pi = self._make_action_intent(ctx, ACTION_CANCEL, NOTIFICATION_ID + 2)
+            if cancel_pi:
+                builder.addAction(
+                    Notification.Action.Builder(
+                        r_drawable.ic_menu_close_clear_cancel,
+                        String(self._t("btn_cancel")),
+                        cancel_pi,
+                    ).build()
+                )
+
+        use_live_style = (
+            Build.VERSION.SDK_INT >= 36
+            and self.get_setting("use_progress_style", True)
+            and self._progress_style_cls is not None
+        )
+        if use_live_style:
+            try:
+                style = self._progress_style_cls()
+                style.setStyledByProgress(True)
+                tracker = self._get_tracker_icon()
+                if tracker is not None:
+                    try:
+                        style.setProgressTrackerIcon(tracker)
+                    except Exception:
+                        pass
+                # Material 3 progress bar: one full-length segment tinted with
+                # the transfer state color (download/upload/paused).
+                if not indeterminate:
+                    style.setProgress(progress_pct)
+                    if self._segment_cls is not None:
+                        seg = self._segment_cls(100)
+                        seg.setColor(accent_color)
+                        segments = ArrayList()
+                        segments.add(seg)
+                        style.setProgressSegments(segments)
+                else:
+                    style.setProgressIndeterminate(True)
+
+                builder.setStyle(style)
+                builder.setShortCriticalText(String(chip_text))
+
+                extras = Bundle()
+                extras.putBoolean("android.requestPromotedOngoing", True)
+                builder.addExtras(extras)
+                if hasattr(builder, "setRequestPromotedOngoing"):
+                    builder.setRequestPromotedOngoing(True)
+            except Exception as exc:
+                self.logger.warning("ProgressStyle failed, keeping classic progress: %s", exc)
+
+        inactivity_sec = _parse_int(
+            self.get_setting("inactivity_timeout_sec", DEFAULT_INACTIVITY_TIMEOUT_SEC),
+            int(DEFAULT_INACTIVITY_TIMEOUT_SEC),
+            0,
+            600,
+        )
+        # Bridge-side fallback: every progress post refreshes a bridge/system
+        # auto-hide timer. Even if the plugin process is busy or killed, a
+        # stalled card disappears after the inactivity timeout (+2s slack).
+        # Paused downloads are kept until the user resumes or cancels them.
+        contract_auto_hide_ms = 0
+        if not all_paused and inactivity_sec > 0:
+            contract_auto_hide_ms = (inactivity_sec + 2) * 1000
+        builder.addExtras(
+            self._build_contract_extras(
+                ctx,
+                "indeterminate" if indeterminate else "progress",
+                title,
+                stats_text,
+                chip_text,
+                progress_pct,
+                accent_color,
+                True,
+                keep_actions=True,
+                auto_hide_ms=contract_auto_hide_ms,
+            )
+        )
+
+        self._suppress_duplicate_progress_notifications(nm)
+        try:
+            nm.notify(NOTIFICATION_ID, builder.build())
+            with self._lock:
+                self._contract_posted = True
+                self._fg_hidden = False
+                self._transfer_cancel_gen += 1
+        except Exception as exc:
+            self.logger.warning("Failed to post transfer notification: %s", exc)
+
+    def _post_completed_notification(self, state: Optional[_TransferState], ignore_only_bg: bool = False):
+        with self._post_lock:
+            self._post_completed_notification_locked(state, ignore_only_bg)
+
+    def _post_completed_notification_locked(self, state: Optional[_TransferState], ignore_only_bg: bool = False):
+        if not self.get_setting("enabled", True):
+            return
+        ctx = self._get_context()
+        nm = self._get_notification_manager()
+        if not ctx or not nm:
+            return
+        self._ensure_notification_channel()
+
+        is_upload = state is not None and state.direction == "ul"
+        verb = self._t("uploaded") if is_upload else self._t("downloaded")
+        media_done_label = self._upload_media_label(state, completed=True)
+        title = (
+            media_done_label
+            if media_done_label
+            else (
+                _shorten_file_name(state.display_name or _human_file_name(state.location))
+                if (state and self.get_setting("show_filename", True))
+                else self._t("done")
+            )
+        )
+        size_txt = _format_bytes(state.total or state.loaded) if state else ""
+        body = f"{verb} • {size_txt}" if (size_txt and self.get_setting("show_bytes", True)) else verb
+
+        r_drawable = jclass("android.R$drawable")
+        icon_res = r_drawable.stat_sys_upload_done if is_upload else r_drawable.stat_sys_download_done
+
+        builder = Notification.Builder(ctx, CHANNEL_ID)
+        builder.setSmallIcon(icon_res)
+        builder.setContentTitle(String(title))
+        builder.setContentText(String(body))
+        builder.setOngoing(False)
+        builder.setOnlyAlertOnce(True)
+        builder.setAutoCancel(True)
+        builder.setColor(COLOR_DONE)
+
+        done_chip = self._t("done")
+        if Build.VERSION.SDK_INT >= 36 and self.get_setting("use_progress_style", True):
+            try:
+                builder.setShortCriticalText(String(done_chip))
+            except Exception:
+                pass
+
+        done_auto_hide_ms = _parse_int(
+            self.get_setting("auto_hide_sec", DEFAULT_AUTO_HIDE_SEC),
+            int(DEFAULT_AUTO_HIDE_SEC),
+            0,
+            60,
+        ) * 1000
+        if done_auto_hide_ms > 0:
+            try:
+                builder.setTimeoutAfter(done_auto_hide_ms + 500)
+            except Exception:
+                pass
+        builder.addExtras(
+            self._build_contract_extras(
+                ctx,
+                "done",
+                title,
+                body,
+                done_chip,
+                100,
+                COLOR_DONE,
+                False,
+                keep_actions=True,
+                auto_hide_ms=done_auto_hide_ms,
+            )
+        )
+
+        try:
+            nm.notify(NOTIFICATION_ID, builder.build())
+            self._contract_posted = True
+            self._fg_hidden = False
+        except Exception as exc:
+            self.logger.warning("Failed to post completed notification: %s", exc)
+
+    def _clear_stale_notifications(self):
+        # Remove island cards (and bridge-side promoted cards) left behind by
+        # a previous Telegram/plugin process, and tell the bridge to drop its
+        # records for both card IDs.
+        with self._post_lock:
+            ctx = self._get_context()
+            nm = self._get_notification_manager()
+            if ctx is not None and nm is not None:
+                for card_id, control_id in (
+                    (ISLAND_CARD_ID, CANCEL_NOTIFICATION_ID),
+                    (INCOMING_CARD_ID, INCOMING_CANCEL_NOTIFICATION_ID),
+                ):
+                    try:
+                        self._emit_cancel_contract(
+                            ctx,
+                            nm,
+                            force=True,
+                            card_id=card_id,
+                            control_id=control_id,
+                        )
+                    except Exception:
+                        pass
+            if nm is not None:
+                for nid in (NOTIFICATION_ID, INCOMING_NOTIFICATION_ID):
+                    try:
+                        nm.cancel(nid)
+                    except Exception:
+                        pass
+            self._contract_posted = False
+            self._incoming_posted = False
+
+    def _cancel_notification(self, force_contract: bool = False):
+        with self._post_lock:
+            nm = self._get_notification_manager()
+            if not nm:
+                return
+            ctx = self._get_context()
+            with self._lock:
+                self._transfer_cancel_gen += 1
+                cancel_gen = self._transfer_cancel_gen
+            if ctx is not None and (self._contract_posted or force_contract):
+                self._emit_cancel_contract(ctx, nm, force=force_contract)
+                if force_contract:
+                    # The bridge sometimes misses a single cancel signal while
+                    # the notification shade is busy. Retry twice; the transfer
+                    # generation check prevents touching a newer card.
+                    self._schedule_plugin_fn(
+                        lambda: self._retry_cancel_contract(cancel_gen), 600
+                    )
+                    self._schedule_plugin_fn(
+                        lambda: self._retry_cancel_contract(cancel_gen), 1800
+                    )
+            self._contract_posted = False
+            try:
+                nm.cancel(NOTIFICATION_ID)
+            except Exception:
+                pass
+
+    def _retry_cancel_contract(self, expected_gen: int):
+        with self._lock:
+            if expected_gen != self._transfer_cancel_gen:
+                return
+            if self._contract_posted:
+                return
+            if any(not s.done and not s.failed for s in self._transfers.values()):
+                return
+        with self._post_lock:
+            with self._lock:
+                if expected_gen != self._transfer_cancel_gen:
+                    return
+                if self._contract_posted:
+                    return
+            ctx = self._get_context()
+            nm = self._get_notification_manager()
+            if ctx is not None and nm is not None:
+                try:
+                    self._emit_cancel_contract(ctx, nm, force=True)
+                except Exception:
+                    pass
+            if nm is not None:
+                try:
+                    nm.cancel(NOTIFICATION_ID)
+                except Exception:
+                    pass
+
+    # ------------------------------------------------------------------
+    # Incoming Message Island
+    # ------------------------------------------------------------------
+
+    def _is_dialog_muted(self, account: int, dialog_id: int, owner: Any = None) -> bool:
+        if not dialog_id:
+            return False
+        try:
+            mc = MessagesController.getInstance(account)
+            if mc is None:
+                return False
+            if owner is not None:
+                try:
+                    MessageObject = jclass("org.telegram.messenger.MessageObject")
+                    is_forum = bool(mc.isForum(dialog_id))
+                    topic_id = _to_int(MessageObject.getTopicId(owner, is_forum), 0)
+                    if topic_id and bool(mc.isDialogMuted(dialog_id, topic_id)):
+                        return True
+                except Exception:
+                    pass
+            return bool(mc.isDialogMuted(dialog_id, 0))
+        except Exception as exc:
+            self.logger.warning("Failed to check muted dialog %s: %s", dialog_id, exc)
+            return False
+
+    def _is_outgoing_message(self, obj: Any) -> bool:
+        try:
+            if bool(_read_attr(obj, ("isOut", "isOutOwner"))):
+                return True
+            owner = _read_attr(obj, ("messageOwner",))
+            if owner is not None and bool(_read_attr(owner, ("out",))):
+                return True
+        except Exception:
+            pass
+        return False
+
+    def _handle_incoming_event(self, account: int, args: Any):
+        if not self.get_setting("enabled", True):
+            return
+        if not self.get_setting("incoming_enabled", True):
+            return
+        try:
+            if len(args) > 2 and bool(args[2]):
+                return  # scheduled message, not delivered yet
+        except Exception:
+            pass
+        dialog_id = _to_int(args[0], 0) if len(args) > 0 else 0
+        messages = args[1] if len(args) > 1 else None
+        if messages is None:
+            return
+        if bool(self.get_setting("incoming_only_private", False)):
+            is_private = False
+            try:
+                is_private = bool(ChatObject.isChatPrivate(dialog_id))
+            except Exception:
+                is_private = dialog_id > 0
+            if not is_private:
+                return
+        ignore_muted = bool(self.get_setting("incoming_ignore_muted", True))
+        # Respect Telegram's per-chat and global group/channel notification
+        # settings: muted chats and disabled channels must not surface here.
+        if ignore_muted and self._is_dialog_muted(account, dialog_id):
+            return
+
+        has_incoming = False
+        last_owner = None
+        last_preview = ""
+        try:
+            size = int(messages.size())
+            for i in range(size):
+                obj = messages.get(i)
+                if obj is None or self._is_outgoing_message(obj):
+                    continue
+                owner = _read_attr(obj, ("messageOwner",))
+                raw = _read_attr(obj, ("messageText", "caption"))
+                if raw is None and owner is not None:
+                    raw = _read_attr(owner, ("message",))
+                has_incoming = True
+                last_owner = owner
+                last_preview = _clean_text(raw, 120) or self._t("incoming_media")
+        except Exception:
+            try:
+                for obj in messages:
+                    if obj is None or self._is_outgoing_message(obj):
+                        continue
+                    has_incoming = True
+                    last_owner = _read_attr(obj, ("messageOwner",))
+            except Exception:
+                pass
+        if not has_incoming:
+            return
+        if ignore_muted and self._is_dialog_muted(account, dialog_id, last_owner):
+            return
+        self._seen_events += 1
+        self._last_event_summary = f"MSG {dialog_id}: {last_preview}".strip()
+        # The bridge promotes Telegram's real notification directly. The
+        # plugin only arms it with the configured timeout; it does not build
+        # a title/body/avatar/actions notification itself.
+        self._post_incoming_arm()
+
+    def _post_incoming_arm(self, ignore_only_bg: bool = False):
+        if not self.get_setting("enabled", True):
+            return
+        if not self.get_setting("incoming_enabled", True):
+            return
+        ctx = self._get_context()
+        nm = self._get_notification_manager()
+        if not ctx or not nm:
+            return
+        self._ensure_notification_channel()
+        if (
+            not ignore_only_bg
+            and self._foreground_gating_enabled()
+            and self._is_app_foreground()
+        ):
+            return
+
+        timeout_sec = _parse_int(
+            self.get_setting("incoming_timeout_sec", DEFAULT_INCOMING_TIMEOUT_SEC),
+            int(DEFAULT_INCOMING_TIMEOUT_SEC),
+            1,
+            60,
+        )
+        timeout_ms = timeout_sec * 1000
+        r_drawable = jclass("android.R$drawable")
+        try:
+            icon_res = r_drawable.stat_notify_chat
+        except Exception:
+            icon_res = r_drawable.stat_sys_download_done
+
+        # Minimal silent arm notification on the low-importance control
+        # channel. Title, body, avatar and actions are intentionally not
+        # recreated by the plugin: the bridge promotes Telegram's real
+        # message notification directly into the island.
+        builder = Notification.Builder(ctx, CONTROL_CHANNEL_ID)
+        builder.setSmallIcon(icon_res)
+        builder.setContentTitle(String(""))
+        builder.setOnlyAlertOnce(True)
+        builder.setOngoing(False)
+        builder.setAutoCancel(True)
+        try:
+            builder.setSilent(True)
+            builder.setTimeoutAfter(CANCEL_CONTRACT_TTL_MS)
+        except Exception:
+            pass
+        builder.addExtras(
+            self._build_contract_extras(
+                ctx,
+                "status",
+                "",
+                "",
+                "",
+                0,
+                COLOR_DOWNLOADING,
+                True,
+                keep_actions=True,
+                auto_hide_ms=timeout_ms,
+                card_id=INCOMING_CARD_ID,
+            )
+        )
+        with self._lock:
+            cleanup_gen = self._cancel_contract_gens.get(INCOMING_NOTIFICATION_ID, 0) + 1
+            self._cancel_contract_gens[INCOMING_NOTIFICATION_ID] = cleanup_gen
+            self._incoming_gen += 1
+            gen = self._incoming_gen
+        try:
+            nm.notify(INCOMING_NOTIFICATION_ID, builder.build())
+            with self._lock:
+                self._incoming_posted = True
+        except Exception as exc:
+            self.logger.warning("Failed to post incoming arm contract: %s", exc)
+            return
+        # The arm is only a signal; do not let it linger if the bridge is off.
+        self._schedule_plugin_fn(
+            lambda: self._clear_cancel_contract(cleanup_gen, INCOMING_NOTIFICATION_ID),
+            CANCEL_CONTRACT_TTL_MS,
+        )
+        self._schedule_incoming_hide(gen, timeout_ms + INCOMING_BRIDGE_SLACK_MS)
+        if not ignore_only_bg and self._foreground_gating_enabled():
+            self._ensure_foreground_watch()
+
+    def _schedule_incoming_hide(self, gen: int, timeout_ms: int):
+        # Timer-based so the card disappears even if the Telegram process is
+        # idle in the background and delayed plugin queue callbacks stall.
+        self._schedule_plugin_fn(lambda: self._hide_incoming(gen), timeout_ms)
+
+    def _hide_incoming(self, expected_gen: int):
+        with self._lock:
+            if expected_gen != self._incoming_gen:
+                return
+            was_posted = self._incoming_posted
+            self._incoming_posted = False
+            self._incoming_gen += 1
+        nm = self._get_notification_manager()
+        ctx = self._get_context()
+        if was_posted and ctx is not None and nm is not None:
+            self._emit_cancel_contract(
+                ctx,
+                nm,
+                force=True,
+                card_id=INCOMING_CARD_ID,
+                control_id=INCOMING_CANCEL_NOTIFICATION_ID,
+            )
+        if nm is not None:
+            try:
+                nm.cancel(INCOMING_NOTIFICATION_ID)
+            except Exception:
+                pass
+
+    def _cancel_incoming(self, emit_contract: bool = True):
+        with self._lock:
+            self._incoming_gen += 1
+            was_posted = self._incoming_posted
+            self._incoming_posted = False
+        nm = self._get_notification_manager()
+        ctx = self._get_context()
+        if emit_contract and was_posted and ctx is not None and nm is not None:
+            self._emit_cancel_contract(
+                ctx,
+                nm,
+                force=True,
+                card_id=INCOMING_CARD_ID,
+                control_id=INCOMING_CANCEL_NOTIFICATION_ID,
+            )
+        if nm is not None:
+            try:
+                nm.cancel(INCOMING_NOTIFICATION_ID)
+            except Exception:
+                pass

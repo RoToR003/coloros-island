@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Live Island Bridge</string>
+    <string name="service_label">Служба Live Island Bridge</string>
+
+    <string name="status_header">Настройка разрешений</string>
+    <string name="notif_perm_title">Разрешение на уведомления</string>
+    <string name="notif_perm_ok">Разрешено</string>
+    <string name="notif_perm_missing">Не разрешено</string>
+    <string name="notif_perm_desc">Нужно для показа Live Updates.</string>
+    <string name="listener_title">Доступ к уведомлениям</string>
+    <string name="listener_ok">Подключено</string>
+    <string name="listener_missing">Не подключено</string>
+    <string name="listener_desc">Читает уведомления Bridge Contract v1 от плагинов.</string>
+    <string name="promoted_title">Live Updates / Приоритетные уведомления</string>
+    <string name="promoted_ok">Разрешено</string>
+    <string name="promoted_missing">Не разрешено</string>
+    <string name="promoted_desc">Системное разрешение для Fluid Cloud / Dynamic Island.</string>
+    <string name="battery_title">Фоновая работа / Оптимизация батареи</string>
+    <string name="battery_ok">Без ограничений</string>
+    <string name="battery_missing">Оптимизируется</string>
+    <string name="battery_desc">Отключите оптимизацию батареи для моста, чтобы доступ к уведомлениям и Live Updates стабильно работали в фоне.</string>
+    <string name="btn_allow_battery">Разрешить в фоне</string>
+    <string name="btn_grant">Разрешить</string>
+    <string name="btn_open">Открыть</string>
+
+    <string name="settings_header">Настройки моста</string>
+    <string name="enable_bridge">Включить мост</string>
+    <string name="enable_bridge_sub">Главный переключатель пересылки уведомлений.</string>
+
+    <string name="filter_header">Фильтр пакетов</string>
+    <string name="allow_ayugram">AyuGram (com.radolyn.ayugram)</string>
+    <string name="allow_exteragram">exteraGram (com.exteragram.messenger)</string>
+    <string name="allow_any_contract">Разрешить любое приложение с Bridge Contract v1</string>
+    <string name="allow_any_contract_sub">Рекомендуется. Будущие плагины заработают сразу.</string>
+    <string name="mirror_generic">Зеркалировать обычные уведомления прогресса (старые приложения)</string>
+    <string name="mirror_generic_sub">Копирует заголовок, текст, прогресс и действия дословно. Без изменений.</string>
+
+    <string name="test_header">Проверка</string>
+    <string name="test_card">Тестовая карточка (5 сек)</string>
+    <string name="test_card_sub">Показывает настоящую карточку ProgressStyle с кнопками «Пауза» и «Отменить».</string>
+    <string name="toast_test_started">Тестовая карточка запущена на 5 секунд</string>
+
+    <string name="diag_header">Диагностика входящих</string>
+    <string name="diag_sub">Последние решения слушателя на этом устройстве (новые внизу).</string>
+    <string name="diag_empty">Событий пока нет.</string>
+    <string name="diag_refresh">Обновить</string>
+    <string name="diag_clear">Очистить</string>
+
+    <string name="docs_header">Разработчику</string>
+    <string name="docs_button">Bridge Contract v1 и информация для разработчиков</string>
+    <string name="docs_button_sub">Схема, интеграция и ссылка на источник.</string>
+
+    <string name="about_title">Bridge Contract v1</string>
+    <string name="about_intro">Любой плагин или приложение может управлять мостом через стандартные Notification.extras. Root, Shizuku, интернет или собственный IPC не нужны.</string>
+    <string name="about_required_header">Обязательные extras</string>
+    <string name="about_rules_header">Правила</string>
+    <string name="about_rules">• Отмена: отмена исходного уведомления или отправка island.mode = "cancel" мгновенно убирает соответствующую карточку.
+• Запасной режим: если «Зеркалировать обычные уведомления прогресса» включено, заголовок, текст, прогресс и действия копируются дословно — ничего не переписывается и не дописывается.
+• Действия: если island.keep_actions = true, до 3 записей Notification.Action копируются дословно с исходным PendingIntent.
+• Поддерживается несколько карточек с ключом packageName + ":" + island.id.</string>
+    <string name="about_source_header">Источник / Релизы</string>
+    <string name="about_source_note">Скачайте последний APK-компаньон из раздела Releases по ссылке ниже.</string>
+    <string name="about_source_url" translatable="false">https://github.com/RoToR003/coloros-live-island</string>
+    <string name="back">Назад</string>
+    <string name="docs">Справка</string>
+
+    <string name="test_transfer_title">Тестовая передача</string>
+    <string name="test_left">осталось</string>
+    <string name="test_done_subtitle">Завершено • 5.0 MB</string>
+    <string name="done">Готово</string>
+    <string name="btn_pause">Пауза</string>
+    <string name="btn_resume">Продолжить</string>
+    <string name="btn_cancel">Отменить</string>
+</resources>

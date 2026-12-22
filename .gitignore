@@ -1,0 +1,20 @@
+# Local Android SDK path and signing material
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Gradle and Kotlin build output
+.gradle/
+.kotlin/
+build/
+**/build/
+
+# IDE and OS files
+.idea/
+*.iml
+.DS_Store
+
+# Python plugin cache
+__pycache__/
+*.pyc
