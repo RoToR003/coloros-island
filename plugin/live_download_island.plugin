@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -13,7 +14,7 @@ from java.lang import String
 from java.util import ArrayList, Locale
 
 from android.app import ActivityManager, Notification, NotificationChannel, NotificationManager, PendingIntent
-from android.content import Context, Intent
+from android.content import Context, Intent, IntentFilter
 from android.graphics import Color
 from android.net import Uri
 from android.os import Build, Bundle, Process
@@ -37,13 +38,14 @@ __description__ = (
     "UA/RU/EN auto-language, customizable elements, Pause/Resume/Cancel actions, and timeouts."
 )
 __author__ = "Community Plugin"
-__version__ = "4.12.5"
+__version__ = "4.13.0-beta"
 __icon__ = "ColorOsBridge/0"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.4.3"
 
 BRIDGE_SOURCE_URL = "https://github.com/RoToR003/coloros-island"
-BRIDGE_RELEASES_URL = "https://github.com/RoToR003/coloros-island/releases/latest"
+BRIDGE_RELEASES_URL = "https://github.com/RoToR003/coloros-island/releases"
+UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/RoToR003/coloros-island/main/version.json"
 BRIDGE_PACKAGE = "com.pluginisland.bridge"
 ISLAND_CARD_ID = "active_transfer"
 
@@ -64,6 +66,12 @@ INCOMING_BRIDGE_SLACK_MS = 7000
 
 ACTION_PAUSE_RESUME = "live_download_island.ACTION_PAUSE_RESUME"
 ACTION_CANCEL = "live_download_island.ACTION_CANCEL"
+ACTION_VERSION_REQUEST = "com.pluginisland.bridge.ACTION_VERSION_REQUEST"
+ACTION_VERSION_REPLY = "com.pluginisland.bridge.ACTION_VERSION_REPLY"
+EXTRA_REPLY_PACKAGE = "reply_package"
+EXTRA_VERSION_NAME = "version_name"
+EXTRA_VERSION_CODE = "version_code"
+EXTRA_NONCE = "nonce"
 
 DEFAULT_MIN_SIZE_MB = "5"
 DEFAULT_UPDATE_INTERVAL_MS = "350"
@@ -143,26 +151,40 @@ I18N: Dict[str, Dict[str, str]] = {
         "page_test": "Тест",
         "page_test_sub": "Перевірка й діагностика",
         "page_guide": "Використання",
-        "page_guide_sub": "Встановлення, дозволи, завантаження APK",
+        "page_guide_sub": "Дозволи, APK, тест",
         "page_about": "Про плагін",
         "page_about_sub": "Версія, автор і вихідний код.",
         "open_bridge": "Відкрити міст",
         "open_bridge_sub": "Перевірити дозволи",
-        "about_version": "Версія",
+        "about_version": "Версія (бета)",
+        "update_check": "Перевірити оновлення",
+        "update_check_sub": "Плагін і застосунок",
+        "update_check_checking": "Перевіряю…",
+        "update_check_latest": "Останні версії",
+        "update_check_available": "Доступне оновлення",
+        "update_check_error": "Помилка перевірки",
+        "update_plugin": "Оновити плагін",
+        "update_bridge": "Оновити міст",
+        "update_not_installed": "Не встановлено",
+        "update_error_toast": "Не вдалося перевірити оновлення",
         "about_author": "Автор",
         "source_code": "Вихідний код",
         "source_code_sub": "Відкрити сторінку проєкту в браузері.",
         "header_guide": "Використання",
-        "guide_step1_title": "1. Встановіть ColorOS Island",
-        "guide_step1_sub": "APK з GitHub Releases (ColorOS 16+)",
+        "guide_step1_title": "1. Встановіть застосунок",
+        "guide_step1_sub": "ColorOS Island, APK 16+",
         "guide_step2_title": "2. Дозволи",
-        "guide_step2_sub": "Сповіщення, доступ до них, Live Updates, робота у фоні",
-        "guide_step3_title": "3. Клієнт",
-        "guide_step3_sub": "У ColorOS Island увімкніть AyuGram / exteraGram",
+        "guide_step2_sub": "Сповіщення й доступ",
+        "guide_step2b_title": "Live Updates",
+        "guide_step2b_sub": "Дозвольте Live Updates",
+        "guide_step2c_title": "Фон",
+        "guide_step2c_sub": "Робота у фоні",
+        "guide_step3_title": "3. Увімкніть клієнт",
+        "guide_step3_sub": "AyuGram / exteraGram",
         "guide_step4_title": "4. Перевірка",
-        "guide_step4_sub": "Запустіть тест на сторінці «Тест»",
+        "guide_step4_sub": "Запустіть тест",
         "guide_download_title": "Завантажити APK",
-        "guide_download_sub": "GitHub Releases • ColorOS 16+",
+        "guide_download_sub": "GitHub Releases, 16+",
         "guide_source_title": "Вихідний код",
         "guide_source_sub": "Репозиторій проєкту",
         "show_filename": "Назва файлу",
@@ -274,26 +296,40 @@ I18N: Dict[str, Dict[str, str]] = {
         "page_test": "Тест",
         "page_test_sub": "Проверка и диагностика",
         "page_guide": "Использование",
-        "page_guide_sub": "Установка, разрешения, загрузка APK",
+        "page_guide_sub": "Права, APK, тест",
         "page_about": "О плагине",
         "page_about_sub": "Версия, автор и исходный код.",
         "open_bridge": "Открыть мост",
         "open_bridge_sub": "Проверить разрешения",
-        "about_version": "Версия",
+        "about_version": "Версия (бета)",
+        "update_check": "Проверить обновления",
+        "update_check_sub": "Плагин и приложение",
+        "update_check_checking": "Проверяю…",
+        "update_check_latest": "Последние версии",
+        "update_check_available": "Доступно обновление",
+        "update_check_error": "Ошибка проверки",
+        "update_plugin": "Обновить плагин",
+        "update_bridge": "Обновить мост",
+        "update_not_installed": "Не установлено",
+        "update_error_toast": "Не удалось проверить обновления",
         "about_author": "Автор",
         "source_code": "Исходный код",
         "source_code_sub": "Открыть страницу проекта в браузере.",
         "header_guide": "Использование",
-        "guide_step1_title": "1. Установите ColorOS Island",
-        "guide_step1_sub": "APK из GitHub Releases (ColorOS 16+)",
+        "guide_step1_title": "1. Установите приложение",
+        "guide_step1_sub": "ColorOS Island, APK 16+",
         "guide_step2_title": "2. Разрешения",
-        "guide_step2_sub": "Уведомления, доступ к ним, Live Updates, работа в фоне",
-        "guide_step3_title": "3. Клиент",
-        "guide_step3_sub": "В ColorOS Island включите AyuGram / exteraGram",
+        "guide_step2_sub": "Уведомления и доступ",
+        "guide_step2b_title": "Live Updates",
+        "guide_step2b_sub": "Разрешите Live Updates",
+        "guide_step2c_title": "Фон",
+        "guide_step2c_sub": "Работа в фоне",
+        "guide_step3_title": "3. Включите клиент",
+        "guide_step3_sub": "AyuGram / exteraGram",
         "guide_step4_title": "4. Проверка",
-        "guide_step4_sub": "Запустите тест на странице «Тест»",
+        "guide_step4_sub": "Запустите тест",
         "guide_download_title": "Скачать APK",
-        "guide_download_sub": "GitHub Releases • ColorOS 16+",
+        "guide_download_sub": "GitHub Releases, 16+",
         "guide_source_title": "Исходный код",
         "guide_source_sub": "Репозиторий проекта",
         "show_filename": "Имя файла",
@@ -405,26 +441,40 @@ I18N: Dict[str, Dict[str, str]] = {
         "page_test": "Test",
         "page_test_sub": "Check and diagnostics",
         "page_guide": "Usage",
-        "page_guide_sub": "Install, permissions, APK download",
+        "page_guide_sub": "Permissions, APK, test",
         "page_about": "About Plugin",
         "page_about_sub": "Version, author and source code.",
         "open_bridge": "Open bridge",
         "open_bridge_sub": "Check permissions",
-        "about_version": "Version",
+        "about_version": "Version (beta)",
+        "update_check": "Check for updates",
+        "update_check_sub": "Plugin and app",
+        "update_check_checking": "Checking…",
+        "update_check_latest": "Latest versions",
+        "update_check_available": "Update available",
+        "update_check_error": "Check failed",
+        "update_plugin": "Update plugin",
+        "update_bridge": "Update bridge",
+        "update_not_installed": "Not installed",
+        "update_error_toast": "Could not check for updates",
         "about_author": "Author",
         "source_code": "Source code",
         "source_code_sub": "Open the project page in a browser.",
         "header_guide": "Usage",
-        "guide_step1_title": "1. Install ColorOS Island",
-        "guide_step1_sub": "APK from GitHub Releases (ColorOS 16+)",
+        "guide_step1_title": "1. Install the app",
+        "guide_step1_sub": "ColorOS Island, APK 16+",
         "guide_step2_title": "2. Permissions",
-        "guide_step2_sub": "Notifications, access, Live Updates, background",
-        "guide_step3_title": "3. Client",
-        "guide_step3_sub": "Enable AyuGram / exteraGram in ColorOS Island",
+        "guide_step2_sub": "Notifications, access",
+        "guide_step2b_title": "Live Updates",
+        "guide_step2b_sub": "Allow Live Updates",
+        "guide_step2c_title": "Background",
+        "guide_step2c_sub": "Allow background work",
+        "guide_step3_title": "3. Enable client",
+        "guide_step3_sub": "AyuGram / exteraGram",
         "guide_step4_title": "4. Check",
-        "guide_step4_sub": "Run a test on the Test page",
+        "guide_step4_sub": "Run a test",
         "guide_download_title": "Download APK",
-        "guide_download_sub": "GitHub Releases • ColorOS 16+",
+        "guide_download_sub": "GitHub Releases, 16+",
         "guide_source_title": "Source code",
         "guide_source_sub": "Project repository",
         "show_filename": "File name",
@@ -636,6 +686,54 @@ def _parse_float(value: Any, default: float, min_val: float, max_val: float) -> 
     return max(min_val, min(max_val, parsed))
 
 
+def _clean_version(value: Any) -> str:
+    return str(value or "").strip().lstrip("vV")
+
+
+def _trusted_update_url(value: Any, fallback: str) -> str:
+    url = str(value or "").strip()
+    if url.startswith("https://github.com/RoToR003/coloros-island/"):
+        return url
+    return fallback
+
+
+_VERSION_REPLY_RECEIVER_CLS = None
+_VERSION_REPLY_RECEIVER_LOCK = threading.Lock()
+
+
+def _get_version_reply_receiver_cls():
+    """Build a real BroadcastReceiver subclass using exteraGram's managed proxies.
+
+    Chaquopy's dynamic_proxy only supports interfaces, while BroadcastReceiver is
+    an abstract class. exteraGram's ClassProxy can generate a class at runtime;
+    if the host client does not provide it, update checks fall back to
+    PackageManager.
+    """
+    global _VERSION_REPLY_RECEIVER_CLS
+    if _VERSION_REPLY_RECEIVER_CLS is not None:
+        return _VERSION_REPLY_RECEIVER_CLS
+    with _VERSION_REPLY_RECEIVER_LOCK:
+        if _VERSION_REPLY_RECEIVER_CLS is not None:
+            return _VERSION_REPLY_RECEIVER_CLS
+        from android.content import BroadcastReceiver
+        from extera_utils.classes import Base, java_subclass, joverride
+
+        @java_subclass(BroadcastReceiver, custom_name="ColorOSVersionReply%d" % (time.time_ns() % 1000000))
+        class _VersionReplyReceiver(Base):
+            def __init__(self, callback):
+                self._callback = callback
+
+            @joverride("onReceive")
+            def onReceive(self, context, intent):
+                try:
+                    self._callback(context, intent)
+                except Exception:
+                    pass
+
+        _VERSION_REPLY_RECEIVER_CLS = _VersionReplyReceiver
+        return _VERSION_REPLY_RECEIVER_CLS
+
+
 class _TransferState:
     __slots__ = (
         "key",
@@ -777,6 +875,9 @@ class LiveDownloadIslandPlugin(BasePlugin):
         self._incoming_gen: int = 0
         self._incoming_posted: bool = False
         self._tracker_icon = None
+        self._update_check_lock = threading.Lock()
+        self._update_check_running: bool = False
+        self._update_check: Dict[str, Any] = {"state": "idle"}
 
     # ------------------------------------------------------------------
     # Localization
@@ -1094,7 +1195,8 @@ class LiveDownloadIslandPlugin(BasePlugin):
         ]
 
     def _build_usage_settings(self) -> List[Any]:
-        return [
+        info = self._update_check_snapshot()
+        items: List[Any] = [
             Header(text=self._t("header_guide")),
             Text(
                 text=self._t("guide_download_title"),
@@ -1103,8 +1205,47 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 accent=True,
                 on_click=lambda view=None: self._open_url(BRIDGE_RELEASES_URL),
             ),
+            Text(
+                text=self._t("update_check"),
+                subtext=self._update_check_subtext(),
+                icon="msg_info",
+                accent=True,
+                on_click=self._on_check_updates,
+            ),
+        ]
+        if info.get("plugin_update"):
+            plugin_url = str(info.get("plugin_url") or BRIDGE_RELEASES_URL)
+            items.append(
+                Text(
+                    text=self._t("update_plugin"),
+                    subtext=self._update_transition(
+                        info.get("installed_plugin"),
+                        info.get("latest_plugin"),
+                    ),
+                    icon="msg_download",
+                    accent=True,
+                    on_click=lambda view=None, url=plugin_url: self._open_url(url),
+                )
+            )
+        if info.get("bridge_update"):
+            bridge_url = str(info.get("bridge_url") or BRIDGE_RELEASES_URL)
+            items.append(
+                Text(
+                    text=self._t("update_bridge"),
+                    subtext=self._update_transition(
+                        info.get("installed_bridge"),
+                        info.get("latest_bridge"),
+                    ),
+                    icon="msg_download",
+                    accent=True,
+                    on_click=lambda view=None, url=bridge_url: self._open_url(url),
+                )
+            )
+        items.extend([
             Text(text=self._t("guide_step1_title"), subtext=self._t("guide_step1_sub"), icon="msg_download"),
             Text(text=self._t("guide_step2_title"), subtext=self._t("guide_step2_sub"), icon="msg_notifications"),
+            Text(text=self._t("guide_step2b_title"), subtext=self._t("guide_step2b_sub"), icon="msg_notifications"),
+            Text(text=self._t("guide_step2c_title"), subtext=self._t("guide_step2c_sub"), icon="msg_timer"),
             Text(text=self._t("guide_step3_title"), subtext=self._t("guide_step3_sub"), icon="msg_settings"),
             Text(text=self._t("guide_step4_title"), subtext=self._t("guide_step4_sub"), icon="msg_speed"),
             Text(
@@ -1124,7 +1265,233 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 accent=True,
                 on_click=lambda view=None: self._open_url(BRIDGE_SOURCE_URL),
             ),
-        ]
+        ])
+        return items
+
+    # ------------------------------------------------------------------
+    # Update check (plugin + ColorOS Island app)
+    # ------------------------------------------------------------------
+
+    def _update_check_snapshot(self) -> Dict[str, Any]:
+        with self._update_check_lock:
+            return dict(self._update_check)
+
+    def _update_check_subtext(self) -> str:
+        info = self._update_check_snapshot()
+        state = str(info.get("state") or "idle")
+        if state == "checking":
+            return self._t("update_check_checking")
+        if state == "ok":
+            plugin_v = str(info.get("installed_plugin") or __version__)
+            bridge_v = str(info.get("installed_bridge") or "")
+            if bridge_v:
+                return f"{plugin_v} • {bridge_v}"
+            return self._t("update_check_latest")
+        if state in ("plugin", "bridge", "both"):
+            return self._t("update_check_available")
+        if state == "error":
+            return self._t("update_check_error")
+        return self._t("update_check_sub")
+
+    def _update_transition(self, current: Any, latest: Any) -> str:
+        latest_s = _clean_version(latest)
+        current_s = _clean_version(current)
+        if not current_s:
+            return f"{self._t('update_not_installed')} → {latest_s}"
+        return f"{current_s} → {latest_s}"
+
+    def _on_check_updates(self, view=None):
+        with self._update_check_lock:
+            if self._update_check_running:
+                return
+            self._update_check_running = True
+            self._update_check = {"state": "checking"}
+        run_on_ui_thread(self._refresh_settings_ui)
+        threading.Thread(
+            target=self._run_update_check,
+            daemon=True,
+            name="ColorOSUpdateCheck",
+        ).start()
+
+    def _refresh_settings_ui(self):
+        try:
+            from com.exteragram.messenger.plugins import PluginsController
+            PluginsController.getInstance().loadPluginSettings(self.id)
+        except Exception as exc:
+            self.logger.warning("Failed to refresh plugin settings: %s", exc)
+
+    def _run_update_check(self):
+        result: Dict[str, Any] = {"state": "error"}
+        try:
+            manifest = self._fetch_update_manifest()
+            latest_plugin = _clean_version(manifest.get("plugin_version"))
+            latest_bridge = _clean_version(manifest.get("bridge_version"))
+            if not latest_plugin or not latest_bridge:
+                raise ValueError("Missing versions in update manifest")
+            installed_plugin = _clean_version(__version__)
+            installed_bridge_raw = self._get_installed_bridge_version()
+            installed_bridge = _clean_version(installed_bridge_raw) if installed_bridge_raw else ""
+            plugin_update = installed_plugin != latest_plugin
+            bridge_update = (not installed_bridge) or installed_bridge != latest_bridge
+            if plugin_update and bridge_update:
+                state = "both"
+            elif plugin_update:
+                state = "plugin"
+            elif bridge_update:
+                state = "bridge"
+            else:
+                state = "ok"
+            result = {
+                "state": state,
+                "installed_plugin": installed_plugin,
+                "installed_bridge": installed_bridge,
+                "latest_plugin": latest_plugin,
+                "latest_bridge": latest_bridge,
+                "plugin_update": plugin_update,
+                "bridge_update": bridge_update,
+                "plugin_url": _trusted_update_url(manifest.get("plugin_url"), BRIDGE_RELEASES_URL),
+                "bridge_url": _trusted_update_url(manifest.get("bridge_url"), BRIDGE_RELEASES_URL),
+            }
+        except Exception as exc:
+            result = {"state": "error", "error": str(exc)}
+            self.logger.warning("Update check failed: %s", exc)
+        finally:
+            with self._update_check_lock:
+                self._update_check = result
+                self._update_check_running = False
+        run_on_ui_thread(self._refresh_settings_ui)
+        if result.get("state") == "error":
+            try:
+                BulletinHelper.show_error(self._t("update_error_toast"))
+            except Exception:
+                pass
+
+    def _fetch_update_manifest(self) -> Dict[str, Any]:
+        from java.io import BufferedReader, InputStreamReader
+        from java.net import URL
+        conn = None
+        try:
+            url = f"{UPDATE_MANIFEST_URL}?t={int(time.time())}"
+            conn = URL(url).openConnection()
+            conn.setConnectTimeout(8000)
+            conn.setReadTimeout(8000)
+            conn.setRequestProperty("User-Agent", f"ColorOS-Download-Island/{__version__}")
+            conn.setRequestProperty("Accept", "application/json")
+            code = int(conn.getResponseCode())
+            if code != 200:
+                raise IOError(f"HTTP {code}")
+            reader = BufferedReader(InputStreamReader(conn.getInputStream(), "UTF-8"))
+            chunks: List[str] = []
+            try:
+                while True:
+                    line = reader.readLine()
+                    if line is None:
+                        break
+                    chunks.append(str(line))
+            finally:
+                try:
+                    reader.close()
+                except Exception:
+                    pass
+            data = json.loads("\n".join(chunks))
+            if not isinstance(data, dict):
+                raise ValueError("Invalid update manifest")
+            return data
+        finally:
+            if conn is not None:
+                try:
+                    conn.disconnect()
+                except Exception:
+                    pass
+
+    def _get_installed_bridge_version(self) -> Optional[str]:
+        version = self._query_bridge_version()
+        if version:
+            return version
+        try:
+            ctx = self._get_context()
+            if ctx is None:
+                return None
+            info = ctx.getPackageManager().getPackageInfo(BRIDGE_PACKAGE, 0)
+            name = info.versionName
+            if name:
+                return str(name)
+        except Exception:
+            pass
+        return None
+
+    def _query_bridge_version(self) -> Optional[str]:
+        ctx = self._get_context()
+        if ctx is None:
+            return None
+        try:
+            receiver_cls = _get_version_reply_receiver_cls()
+        except Exception as exc:
+            self.logger.warning("Version receiver unavailable: %s", exc)
+            return None
+        result: Dict[str, Any] = {"version": None}
+        done = threading.Event()
+        nonce = str(time.time_ns())
+
+        def handle_reply(context, intent):
+            try:
+                if intent is None:
+                    return
+                if str(intent.getAction() or "") != ACTION_VERSION_REPLY:
+                    return
+                if str(intent.getStringExtra(EXTRA_NONCE) or "") != nonce:
+                    return
+                ver = intent.getStringExtra(EXTRA_VERSION_NAME)
+                if ver:
+                    result["version"] = str(ver)
+            except Exception:
+                pass
+            finally:
+                done.set()
+
+        receiver = None
+        receiver_java = None
+        registered = False
+        try:
+            receiver = receiver_cls.new_instance(handle_reply)
+            receiver_java = receiver.java
+            filter_ = IntentFilter(ACTION_VERSION_REPLY)
+            if int(Build.VERSION.SDK_INT) >= 33:
+                try:
+                    # Context.RECEIVER_EXPORTED: the reply comes from ColorOS Island.
+                    ctx.registerReceiver(receiver_java, filter_, 2)
+                except Exception:
+                    try:
+                        ctx.registerReceiver(receiver_java, filter_, None, None, 2)
+                    except Exception:
+                        ctx.registerReceiver(receiver_java, filter_)
+            else:
+                ctx.registerReceiver(receiver_java, filter_)
+            registered = True
+        except Exception as exc:
+            self.logger.warning("Could not register version receiver: %s", exc)
+        try:
+            if registered:
+                req = Intent(ACTION_VERSION_REQUEST)
+                req.setPackage(BRIDGE_PACKAGE)
+                req.putExtra(EXTRA_REPLY_PACKAGE, str(ctx.getPackageName()))
+                req.putExtra(EXTRA_NONCE, nonce)
+                ctx.sendBroadcast(req)
+                done.wait(2.5)
+        except Exception as exc:
+            self.logger.warning("Bridge version request failed: %s", exc)
+        finally:
+            if registered and receiver_java is not None:
+                try:
+                    ctx.unregisterReceiver(receiver_java)
+                except Exception:
+                    pass
+            if receiver is not None:
+                try:
+                    receiver.jrelease()
+                except Exception:
+                    pass
+        return result["version"]
 
     def _open_bridge(self):
         try:

@@ -9,8 +9,8 @@ the CI workflow, and documentation for the exact APK distributed in Releases.
 
 | Component | Path | Version |
 | --- | --- | --- |
-| exteraGram / AyuGram plugin — **ColorOS Download Island** | `plugin/live_download_island.plugin` | 4.12.5 |
-| Android companion app — **ColorOS Island** | `bridge/` | 1.6.1 |
+| exteraGram / AyuGram plugin — **ColorOS Download Island** | `plugin/live_download_island.plugin` | 4.13.0-beta (beta) |
+| Android companion app — **ColorOS Island** | `bridge/` | 1.7.0-beta (beta) |
 | GitHub Actions workflow | `.github/workflows/build.yml` | — |
 
 Tested on a OnePlus CPH2747 running Android 17 (OxygenOS / ColorOS 17.0.1).
@@ -43,7 +43,7 @@ notification APIs.
 
 ## Features
 
-### Plugin — ColorOS Download Island (`live_download_island.plugin` 4.12.5)
+### Plugin — ColorOS Download Island (`live_download_island.plugin` 4.13.0-beta, beta)
 
 - Active **download and upload** progress cards in the ColorOS 16+ island with the
   Material 3 `ProgressStyle` bar and state colors (download, upload, paused, done).
@@ -60,8 +60,12 @@ notification APIs.
 - UI and settings localized in **English, Ukrainian and Russian** (auto-detected).
 - The **Usage** page is always the first row in plugin settings and includes a
   one-tap **Download APK** link to GitHub Releases.
+- **Check for updates** in Usage fetches `version.json`, compares the plugin and
+  ColorOS Island app versions, and shows **Update plugin** / **Update bridge**
+  buttons with direct release links when either part is outdated or missing.
+- Version labels are marked **beta**.
 
-### Companion app — ColorOS Island (`bridge/` 1.6.1)
+### Companion app — ColorOS Island (`bridge/` 1.7.0-beta, beta)
 
 - Kotlin + Jetpack Compose Material 3 UI with dark and light themes.
 - Permission checklist for notifications, notification access, Live Updates and
@@ -71,8 +75,10 @@ notification APIs.
 - Stable notification IDs per card (`packageName:island.id`) and clean
   cancellation when the source card disappears.
 - Optional verbatim mirror for legacy progress notifications (off by default).
-- In-app **Usage** screen with a clickable GitHub Releases APK download link and
-  source link.
+- In-app **Usage** screen with the installed version marked **beta**, a clickable
+  GitHub Releases APK download link and source link.
+- Exported version-query receiver used by the plugin update check; it replies only
+  with the app version name/code and request nonce to the requesting package.
 - Localized in English, Ukrainian and Russian.
 - `minSdk 36`, `targetSdk 36`, `compileSdk 36`; built for ColorOS 16+.
 
@@ -92,7 +98,7 @@ notification APIs.
 1. Download the latest signed
    `coloros-island-bridge-<version>.apk` and
    `live_download_island.plugin` from
-   [GitHub Releases](https://github.com/RoToR003/coloros-island/releases/latest).
+   [GitHub Releases](https://github.com/RoToR003/coloros-island/releases).
    Every push also uploads source-built APKs as GitHub Actions artifacts.
 2. Install the APK and open **ColorOS Island** (works on ColorOS 16+). Grant the
    four status cards:
@@ -132,6 +138,7 @@ The ColorOS Island APK declares only:
 It deliberately does **not** declare:
 
 - `INTERNET` — the APK has no network permission, so it cannot upload data.
+- The bridge itself never performs update checks or other network requests.
 - Location, contacts, camera, microphone, storage, SMS, accessibility or account
   permissions.
 - Root, Shizuku or ADB integration.
@@ -139,6 +146,11 @@ It deliberately does **not** declare:
 `android:allowBackup="false"` is set. The diagnostics log stores at most 60 recent
 listener decisions in the app's private preferences on the device and can be cleared
 from the app. Nothing is collected, tracked or sent anywhere.
+
+The plugin contacts `https://raw.githubusercontent.com/RoToR003/coloros-island/main/version.json`
+only when the user taps **Check for updates** in plugin settings. No notification
+content or device data is sent; the request only reads the manifest. Results add
+update links to the plugin Usage page.
 
 See [`SECURITY.md`](SECURITY.md) for the full security and transparency notes.
 
@@ -223,6 +235,7 @@ to the repository; no prebuilt binaries are downloaded from third parties.
 ```text
 coloros-island/
 ├── .github/workflows/build.yml    CI build, artifacts and release publishing
+├── version.json                   Update-check manifest (latest beta versions + asset URLs)
 ├── bridge/                        ColorOS Island Android app (Kotlin / Compose)
 │   ├── app/src/main/java/com/pluginisland/bridge/
 │   ├── app/src/main/res/

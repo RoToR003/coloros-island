@@ -52,6 +52,7 @@
     <string name="docs_button_sub">Install steps, GitHub Releases APK, schema and source URL.</string>
 
     <string name="about_title">ColorOS Island Usage</string>
+    <string name="about_version">Version (beta): %1$s</string>
     <string name="about_intro">ColorOS Island is the companion app that drives the ColorOS 16+ Live Island (Fluid Cloud) and Android 16+ Live Updates. Any plugin or app can control it via standard Notification.extras. No root, Shizuku, internet or custom IPC is required.</string>
     <string name="about_required_header">Required extras</string>
     <string name="about_rules_header">Rules</string>
@@ -61,7 +62,7 @@
 • Multiple cards are supported, keyed by packageName + ":" + island.id.</string>
     <string name="about_releases_header">Download APK</string>
     <string name="about_releases_note">Download the latest signed ColorOS Island APK from GitHub Releases (ColorOS 16+).</string>
-    <string name="about_releases_url" translatable="false">https://github.com/RoToR003/coloros-island/releases/latest</string>
+    <string name="about_releases_url" translatable="false">https://github.com/RoToR003/coloros-island/releases</string>
     <string name="about_source_header">Source code</string>
     <string name="about_source_note">Project repository and source code.</string>
     <string name="about_source_url" translatable="false">https://github.com/RoToR003/coloros-island</string>

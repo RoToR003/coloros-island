@@ -6,18 +6,20 @@ Telegram downloads, uploads and incoming messages in the **ColorOS 16+ Live Isla
 app.
 
 - Plugin name: **ColorOS Download Island**
-- Version: **4.12.5**
+- Version: **4.13.0-beta** (beta)
 - Settings icon reference: `ColorOsBridge/0`
-- Works on: **ColorOS 16+** (and OxygenOS 16+) with the ColorOS Island app 1.6.1
+- Works on: **ColorOS 16+** (and OxygenOS 16+) with the ColorOS Island app 1.7.0-beta (beta)
 - Source: <https://github.com/RoToR003/coloros-island>
 - Releases / APK download:
-  <https://github.com/RoToR003/coloros-island/releases/latest>
+  <https://github.com/RoToR003/coloros-island/releases>
+- Update manifest:
+  <https://raw.githubusercontent.com/RoToR003/coloros-island/main/version.json>
 - App package: `com.pluginisland.bridge`
 
 ## Setup
 
 1. Download the latest signed ColorOS Island APK from
-   [GitHub Releases](https://github.com/RoToR003/coloros-island/releases/latest) and
+   [GitHub Releases](https://github.com/RoToR003/coloros-island/releases) and
    grant its four permission cards (see the [main README](../README.md#install)).
 2. Install `live_download_island.plugin` in exteraGram / AyuGram.
 3. Open the plugin settings. The **Usage** row at the very top has a
@@ -35,8 +37,15 @@ above the master switch and the other pages.
 ### Usage (top row)
 
 - **Download APK** — opens GitHub Releases for the latest ColorOS Island APK.
-- Setup steps for ColorOS 16+, permissions, client selection and Test page.
-- Version and source code link.
+- **Check for updates** — reads `version.json` in the background and compares
+  both the installed plugin version and the installed ColorOS Island version with
+  the latest published beta versions. If either differs (or the app is not
+  installed), the page shows **Update plugin** and/or **Update bridge** rows with
+  the exact version transition and a direct download link. While checking the
+  row shows a progress label, and on failure it shows an error state and toast.
+- Setup steps for ColorOS 16+, permissions, background work, client selection and
+  Test page, with short one-line descriptions that fit narrow phone screens.
+- Version (marked beta) and source code link.
 
 ### General
 
@@ -97,5 +106,9 @@ never recreated manually.
   bridge reliably removes the island card even if Telegram removes the source
   progress notification quickly.
 - The plugin only uses standard Android notification APIs and
-  `Notification.extras`; it does not request root, Shizuku, ADB or network
-  access.
+  `Notification.extras`; it does not request root, Shizuku or ADB. Its only
+  network request is the user-initiated `version.json` fetch for the update check;
+  no notification content or device data is sent.
+- The app version is read via a package-scoped version query broadcast answered
+  by ColorOS Island (`ACTION_VERSION_REQUEST` / `ACTION_VERSION_REPLY`), with a
+  `PackageManager` fallback if no reply arrives.

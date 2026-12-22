@@ -5,9 +5,10 @@ the companion **ColorOS Island** app. It uses only standard Android notification
 extras, so any plugin or app can drive the **ColorOS 16+ Live Island** (Fluid Cloud)
 and Android 16+ Live Updates without root, Shizuku, a socket or a shared library.
 
-- App: **ColorOS Island** 1.6.1 (`com.pluginisland.bridge`)
+- App: **ColorOS Island** 1.7.0-beta (beta, `com.pluginisland.bridge`)
 - Source: <https://github.com/RoToR003/coloros-island>
-- Releases / APK: <https://github.com/RoToR003/coloros-island/releases/latest>
+- Releases / APK: <https://github.com/RoToR003/coloros-island/releases>
+- Update manifest: <https://raw.githubusercontent.com/RoToR003/coloros-island/main/version.json>
 
 ## Extras
 
@@ -131,6 +132,24 @@ notification_manager.notify(your_id, builder.build())
 
 For a cancel, send `island.contract_version = 1`, `island.id = "active_transfer"`
 and `island.mode = "cancel"`.
+
+## Version query (for plugin update checks)
+
+The app exports `BridgeVersionReceiver` for the plugin's user-initiated update
+check. This is separate from the notification contract and exposes only the app
+version name, version code and nonce:
+
+- Request action: `com.pluginisland.bridge.ACTION_VERSION_REQUEST`, sent to
+  package `com.pluginisland.bridge`, with string extras `reply_package` (the
+  requester package) and `nonce`.
+- Reply action: `com.pluginisland.bridge.ACTION_VERSION_REPLY`, sent only to the
+  `reply_package` package, with string extra `version_name`, int extra
+  `version_code` and the same string extra `nonce`. The plugin ignores replies
+  with a mismatched nonce and falls back to `PackageManager` if no reply arrives.
+
+The plugin compares the installed plugin/app versions against `version.json`
+fields `plugin_version` and `bridge_version`. Update links in the manifest are
+restricted to `https://github.com/RoToR003/coloros-island/`.
 
 ## API compatibility
 

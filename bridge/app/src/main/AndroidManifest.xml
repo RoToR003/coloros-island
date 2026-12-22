@@ -48,6 +48,14 @@
         <receiver
             android:name=".TestActionReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".BridgeVersionReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.pluginisland.bridge.ACTION_VERSION_REQUEST" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

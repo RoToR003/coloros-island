@@ -18,8 +18,8 @@ android {
         applicationId = "com.pluginisland.bridge"
         minSdk = 36
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.6.1"
+        versionCode = 20
+        versionName = "1.7.0-beta"
     }
 
     signingConfigs {
