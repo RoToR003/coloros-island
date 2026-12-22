@@ -1,9 +1,13 @@
 # Bridge Contract v1
 
 Bridge Contract v1 is the small, dependency-free interface between a plugin/app and
-the companion bridge. It uses only standard Android notification extras, so any
-plugin or app can drive the bridge without root, Shizuku, a socket or a shared
-library.
+the companion **ColorOS Island** app. It uses only standard Android notification
+extras, so any plugin or app can drive the **ColorOS 16+ Live Island** (Fluid Cloud)
+and Android 16+ Live Updates without root, Shizuku, a socket or a shared library.
+
+- App: **ColorOS Island** 1.6.1 (`com.pluginisland.bridge`)
+- Source: <https://github.com/RoToR003/coloros-island>
+- Releases / APK: <https://github.com/RoToR003/coloros-island/releases/latest>
 
 ## Extras
 

@@ -1,33 +1,46 @@
-# Live Download Island plugin
+# ColorOS Download Island plugin
 
 `plugin/live_download_island.plugin` is an exteraGram / AyuGram plugin that shows
-Telegram downloads, uploads and incoming messages in the Android 16+ Live Updates
-island through the companion **Live Island Bridge** app.
+Telegram downloads, uploads and incoming messages in the **ColorOS 16+ Live Island**
+(Fluid Cloud) and Android 16+ Live Updates through the companion **ColorOS Island**
+app.
 
-- Version: **4.12.4**
+- Plugin name: **ColorOS Download Island**
+- Version: **4.12.5**
 - Settings icon reference: `ColorOsBridge/0`
-- Source / Releases:
-  <https://github.com/RoToR003/coloros-live-island>
-- Bridge package: `com.pluginisland.bridge`
+- Works on: **ColorOS 16+** (and OxygenOS 16+) with the ColorOS Island app 1.6.1
+- Source: <https://github.com/RoToR003/coloros-island>
+- Releases / APK download:
+  <https://github.com/RoToR003/coloros-island/releases/latest>
+- App package: `com.pluginisland.bridge`
 
 ## Setup
 
-1. Install the signed bridge APK from Releases and grant its four permission cards
-   (see the [main README](../README.md#install)).
+1. Download the latest signed ColorOS Island APK from
+   [GitHub Releases](https://github.com/RoToR003/coloros-island/releases/latest) and
+   grant its four permission cards (see the [main README](../README.md#install)).
 2. Install `live_download_island.plugin` in exteraGram / AyuGram.
-3. Open the plugin settings. The **Help** page has an **Open bridge** action for
-   checking permissions and a **Source code** link that opens this repository.
-4. Use **Test → Test download / Test upload** in the plugin or **Test Card** in the
-   bridge to confirm the island works.
+3. Open the plugin settings. The **Usage** row at the very top has a
+   **Download APK** link that opens GitHub Releases and a **Source code** link that
+   opens this repository.
+4. Use **Test → Test download / Test upload** in the plugin or **Test Card** in
+   ColorOS Island to confirm the island works on ColorOS 16+.
 
 ## Settings
 
 The UI and settings are localized in English, Ukrainian and Russian, with an
-automatic language mode.
+automatic language mode. The **Usage** row is always the first item in settings,
+above the master switch and the other pages.
+
+### Usage (top row)
+
+- **Download APK** — opens GitHub Releases for the latest ColorOS Island APK.
+- Setup steps for ColorOS 16+, permissions, client selection and Test page.
+- Version and source code link.
 
 ### General
 
-- **Island** — master switch for all plugin notifications.
+- **ColorOS Island** — master switch for all plugin notifications.
 - **Language** — Auto / Ukrainian / Russian / English.
 
 ### Transfers
@@ -43,8 +56,6 @@ automatic language mode.
 
 - Show incoming messages (default on).
 - Timeout in seconds (default `10`, range `1–60`).
-- Only while Telegram is closed (default on) — hides incoming cards while
-  Telegram is in the foreground.
 - Private chats only (default off) — skips groups and channels.
 - Ignore muted chats (default on) — muted chats never appear in the island.
 
@@ -71,19 +82,14 @@ never recreated manually.
 
 ### Test
 
-- Test download (5 seconds) and test upload (5 seconds), which bypass
-  background-only gating for diagnostics.
+- Test download (5 seconds) and test upload (5 seconds).
 - Hide now.
 - Diagnostics summary with bridge/plugin state.
 
-### Help
-
-- Setup steps, version, author and a source link to the bridge repository.
-
 ## Behaviour notes
 
-- Transfer cards can appear while Telegram is open; incoming cards are gated by
-  **Only while Telegram is closed** by default.
+- Transfer and incoming cards are shown on ColorOS 16+ whenever the plugin posts
+  them; there is no foreground-only visibility filter.
 - Progress titles truncate long names with `…` while preserving the extension.
 - State accent colors: download `#2AABEE`, upload `#AF52DE`, paused `#FF9F0A`,
   done `#34C759`.

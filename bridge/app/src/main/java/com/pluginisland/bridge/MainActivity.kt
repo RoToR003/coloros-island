@@ -500,6 +500,7 @@ private val CONTRACT_FIELDS = listOf(
 private fun DocsScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val uriHandler = LocalUriHandler.current
+    val releasesUrl = stringResource(R.string.about_releases_url)
     val sourceUrl = stringResource(R.string.about_source_url)
 
     Scaffold(
@@ -558,6 +559,31 @@ private fun DocsScreen(onBack: () -> Unit) {
                     text = stringResource(R.string.about_rules),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(16.dp),
+                )
+            }
+
+            SectionTitle(stringResource(R.string.about_releases_header))
+            Text(
+                text = stringResource(R.string.about_releases_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        runCatching { uriHandler.openUri(releasesUrl) }
+                    },
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Text(
+                    text = releasesUrl,
+                    modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.primary,
+                    textDecoration = TextDecoration.Underline,
                 )
             }
 

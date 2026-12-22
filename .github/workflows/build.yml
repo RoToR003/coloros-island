@@ -60,7 +60,7 @@ jobs:
           mkdir -p release-assets
           APK="$(find bridge/app/build/outputs/apk/release -name '*.apk' -print -quit)"
           test -n "$APK"
-          cp "$APK" "release-assets/coloros-live-island-bridge-${VERSION}.apk"
+          cp "$APK" "release-assets/coloros-island-bridge-${VERSION}.apk"
           cp plugin/live_download_island.plugin release-assets/live_download_island.plugin
           (cd release-assets && sha256sum ./* > SHA256SUMS.txt)
           ls -l release-assets
@@ -68,19 +68,19 @@ jobs:
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: coloros-live-island-debug-apk
+          name: coloros-island-debug-apk
           path: bridge/app/build/outputs/apk/debug/*.apk
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: coloros-live-island-release-apk
+          name: coloros-island-release-apk
           path: bridge/app/build/outputs/apk/release/*.apk
 
       - name: Upload plugin artifact
         uses: actions/upload-artifact@v4
         with:
-          name: live-download-island-plugin
+          name: coloros-download-island-plugin
           path: plugin/live_download_island.plugin
 
       - name: Publish GitHub Release

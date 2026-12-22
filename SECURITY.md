@@ -1,16 +1,18 @@
 # Security and transparency
 
-This project exists to make the bridge between Telegram plugins and Android 16+
-Live Updates easy to inspect, rebuild and verify.
+**ColorOS Island** exists to make the bridge between Telegram plugins and the
+**ColorOS 16+ Live Island** (Fluid Cloud) / Android 16+ Live Updates easy to inspect,
+rebuild and verify.
 
 ## Design choices
 
-- **No root, no Shizuku, no ADB.** The companion app uses public notification
-  APIs only.
-- **No network permission.** The bridge manifest does not request `INTERNET`.
+- **No root, no Shizuku, no ADB.** The ColorOS Island companion app uses public
+  notification APIs only.
+- **No network permission.** The ColorOS Island manifest does not request `INTERNET`.
   It cannot upload notification content, diagnostics or device identifiers.
-- **Full source code.** Both the plugin (`plugin/live_download_island.plugin`) and
-  the companion app (`bridge/`) are in this repository.
+- **Full source code.** Both the plugin (`plugin/live_download_island.plugin`,
+  ColorOS Download Island) and the companion app (`bridge/`, ColorOS Island) are in
+  this repository.
 - **Reproducible CI build.** GitHub Actions builds the APK from the committed
   source on every push and attaches the release APK, the plugin and
   `SHA256SUMS.txt` on version tags.
@@ -24,11 +26,11 @@ Live Updates easy to inspect, rebuild and verify.
 
 | Permission | Scope and reason |
 | --- | --- |
-| `POST_NOTIFICATIONS` | Runtime permission; required to post the island cards. |
-| `POST_PROMOTED_NOTIFICATIONS` | Android 16+ permission/app-op for promoted ongoing Live Updates. The bridge is the app that holds it; the plugin cannot add it to Telegram. |
-| `BIND_NOTIFICATION_LISTENER_SERVICE` | Required on a `NotificationListenerService`. The bridge reads notifications posted by allowed packages, looking for `island.*` extras, and optionally mirrors generic progress notifications if the user turns that option on. |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Shows the system prompt to exempt the bridge from battery optimization so the listener keeps working. |
-| `<queries>` | Scoped package visibility for `com.radolyn.ayugram` and `com.exteragram.messenger` so the bridge can load their own notification/launcher icons. |
+| `POST_NOTIFICATIONS` | Runtime permission; required to post the island cards on ColorOS 16+. |
+| `POST_PROMOTED_NOTIFICATIONS` | Android 16+ / ColorOS 16+ permission/app-op for promoted ongoing Live Updates. ColorOS Island is the app that holds it; the plugin cannot add it to Telegram. |
+| `BIND_NOTIFICATION_LISTENER_SERVICE` | Required on a `NotificationListenerService`. ColorOS Island reads notifications posted by allowed packages, looking for `island.*` extras, and optionally mirrors generic progress notifications if the user turns that option on. |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Shows the system prompt to exempt ColorOS Island from battery optimization so the listener keeps working. |
+| `<queries>` | Scoped package visibility for `com.radolyn.ayugram` and `com.exteragram.messenger` so ColorOS Island can load their own notification/launcher icons. |
 
 ## What data is processed
 
@@ -40,13 +42,13 @@ Live Updates easy to inspect, rebuild and verify.
 - **Diagnostics** are a rolling log of at most 60 listener decisions (short
   timestamps, package names, IDs, short title snippets and error messages) stored
   in the app's private `SharedPreferences`. The log never leaves the device and can
-  be cleared from the bridge UI.
+  be cleared from the ColorOS Island UI.
 - **Preferences** are stored locally in private `SharedPreferences` (master
   switch, package filters, mirror option and incoming mode).
 - **The plugin** posts notification extras to the Android notification service.
   It does not send data over the network.
 
-## What the bridge does not do
+## What ColorOS Island does not do
 
 - It does not read SMS, OTP codes, contacts, accounts, files or clipboard.
 - It does not use accessibility services, device administrator privileges, root,

@@ -1,12 +1,14 @@
-# Live Island Bridge — Android source
+# ColorOS Island — Android source
 
-This is the source of the **Live Island Bridge** companion app (package
-`com.pluginisland.bridge`, version 1.6.0). It listens for Bridge Contract v1
-notifications and posts Android 16+ promoted Live Update cards.
+This is the source of the **ColorOS Island** companion app
+(package `com.pluginisland.bridge`, version 1.6.1). It listens for Bridge Contract v1
+notifications and posts promoted Live Update cards in the **ColorOS 16+ Live Island**
+(Fluid Cloud) and Android 16+ Live Updates.
 
 See the [root README](../README.md) for installation, permissions, signing and CI
 details, and [`docs/BRIDGE_CONTRACT.md`](../docs/BRIDGE_CONTRACT.md) for the
-notification extras contract.
+notification extras contract. Latest APK:
+<https://github.com/RoToR003/coloros-island/releases/latest>.
 
 ## Quick build
 

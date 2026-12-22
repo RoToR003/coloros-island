@@ -1,24 +1,20 @@
-# ColorOS Live Island
-
-<p align="center">
-  <img src="assets/icon.png" width="128" alt="ColorOS Live Island icon">
-</p>
+# ColorOS Island
 
 A community, source-available bridge that brings **exteraGram / AyuGram** download,
-upload and incoming-message notifications to **Android 16+ Live Updates** on
-**ColorOS 16+ / OxygenOS 16+** (Fluid Cloud / Dynamic Island).
+upload and incoming-message notifications to the **ColorOS 16+ Live Island**
+(Fluid Cloud) and **Android 16+ Live Updates** on **ColorOS 16+ / OxygenOS 16+**.
 
 This repository contains both parts of the project, the full Android source code,
 the CI workflow, and documentation for the exact APK distributed in Releases.
 
 | Component | Path | Version |
 | --- | --- | --- |
-| exteraGram / AyuGram plugin | `plugin/live_download_island.plugin` | 4.12.4 |
-| Android companion bridge | `bridge/` | 1.6.0 |
+| exteraGram / AyuGram plugin — **ColorOS Download Island** | `plugin/live_download_island.plugin` | 4.12.5 |
+| Android companion app — **ColorOS Island** | `bridge/` | 1.6.1 |
 | GitHub Actions workflow | `.github/workflows/build.yml` | — |
 
 Tested on a OnePlus CPH2747 running Android 17 (OxygenOS / ColorOS 17.0.1).
-Designed for Android 16+ and ColorOS 16+.
+Designed for **ColorOS 16+** and Android 16+.
 
 ---
 
@@ -34,37 +30,38 @@ The solution is intentionally simple and transparent:
 
 1. The plugin posts a normal notification carrying a small **Bridge Contract v1**
    payload in `Notification.extras`.
-2. The companion app listens for that notification, copies the supplied title,
+2. **ColorOS Island** listens for that notification, copies the supplied title,
    subtitle, chip, progress and actions, and posts its own ongoing notification
    with `POST_PROMOTED_NOTIFICATIONS`.
-3. ColorOS / Android promotes that notification into the island / Fluid Cloud.
+3. ColorOS 16+ promotes that notification into the Live Island / Fluid Cloud.
 
-The bridge uses **no root, no Shizuku, no ADB, no custom IPC and no `INTERNET`
-permission**. Everything it does is built from the public Android notification
-APIs.
+**ColorOS Island** uses **no root, no Shizuku, no ADB, no custom IPC and no
+`INTERNET` permission**. Everything it does is built from the public Android
+notification APIs.
 
 ---
 
 ## Features
 
-### Plugin (`live_download_island.plugin` 4.12.4)
+### Plugin — ColorOS Download Island (`live_download_island.plugin` 4.12.5)
 
-- Active **download and upload** progress cards in the island with the Material 3
-  `ProgressStyle` bar and state colors (download, upload, paused, done).
+- Active **download and upload** progress cards in the ColorOS 16+ island with the
+  Material 3 `ProgressStyle` bar and state colors (download, upload, paused, done).
 - **Pause / Resume** and **Cancel** actions, including uploads where only Cancel is
   valid.
 - **Incoming message** cards built from Telegram's real notification (title, text,
   avatar, chat intent and actions are preserved by the bridge).
 - Filtering: minimum file size, skip `.tgs` / `.webp` / `.vtt` cache files, muted
-  chats ignored, optional private-chats-only mode, incoming hidden while Telegram
-  is in the foreground.
+  chats ignored, optional private-chats-only mode.
 - Display controls: file name, extension in body, file count, bytes, percent,
   speed, ETA, and chip text mode (percent, speed, transferred, files).
 - Configurable update interval, inactivity timeout, completion auto-hide and
   incoming timeout.
 - UI and settings localized in **English, Ukrainian and Russian** (auto-detected).
+- The **Usage** page is always the first row in plugin settings and includes a
+  one-tap **Download APK** link to GitHub Releases.
 
-### Bridge (`Live Island Bridge` 1.6.0)
+### Companion app — ColorOS Island (`bridge/` 1.6.1)
 
 - Kotlin + Jetpack Compose Material 3 UI with dark and light themes.
 - Permission checklist for notifications, notification access, Live Updates and
@@ -74,15 +71,17 @@ APIs.
 - Stable notification IDs per card (`packageName:island.id`) and clean
   cancellation when the source card disappears.
 - Optional verbatim mirror for legacy progress notifications (off by default).
+- In-app **Usage** screen with a clickable GitHub Releases APK download link and
+  source link.
 - Localized in English, Ukrainian and Russian.
-- `minSdk 36`, `targetSdk 36`, `compileSdk 36`.
+- `minSdk 36`, `targetSdk 36`, `compileSdk 36`; built for ColorOS 16+.
 
 ---
 
 ## Requirements
 
-- Android 16 or newer, with a working Live Updates / Fluid Cloud implementation
-  (ColorOS 16+, OxygenOS 16+; tested on ColorOS 17.0.1).
+- **ColorOS 16+** (or OxygenOS 16+) with Live Island / Fluid Cloud, and Android 16+
+  with Live Updates support. Tested on ColorOS 17.0.1.
 - exteraGram or AyuGram for the Telegram plugin.
 - No root, Shizuku, ADB or Xposed module is required.
 
@@ -91,23 +90,27 @@ APIs.
 ## Install
 
 1. Download the latest signed
-   `coloros-live-island-bridge-<version>.apk` and
+   `coloros-island-bridge-<version>.apk` and
    `live_download_island.plugin` from
-   [Releases](https://github.com/RoToR003/coloros-live-island/releases).
+   [GitHub Releases](https://github.com/RoToR003/coloros-island/releases/latest).
    Every push also uploads source-built APKs as GitHub Actions artifacts.
-2. Install the APK and open **Live Island Bridge**. Grant the four status cards:
-   - **Notification permission** — allows the bridge to post cards.
+2. Install the APK and open **ColorOS Island** (works on ColorOS 16+). Grant the
+   four status cards:
+   - **Notification permission** — allows the app to post cards.
    - **Notification access** — lets the listener read Bridge Contract notifications
      from allowed apps.
-   - **Live Updates / Promoted notifications** — opens the system screen where the
-     bridge receives permission for promoted ongoing notifications.
+   - **Live Updates / Promoted notifications** — opens the system screen where
+     ColorOS Island receives permission for promoted ongoing notifications.
    - **Background work / Battery optimization** — tap **Allow in background** so the
      listener keeps working reliably.
 3. Install/import `live_download_island.plugin` in your exteraGram or AyuGram plugin
-   manager (or place it in the client's plugins folder) and enable it.
-4. In the plugin settings, use **Test** or in the bridge tap **Test Card (5 sec)**.
-   If a promoted capsule appears with **Pause** and **Cancel**, both parts are
-   connected. Start a real download or upload in Telegram to verify normal work.
+   manager (or place it in the client's plugins folder) and enable it. The **Usage**
+   row at the very top of the plugin settings opens GitHub Releases to download the
+   latest ColorOS Island APK.
+4. In the plugin settings, use **Test** or in the app tap **Test Card (5 sec)**. If
+   a promoted island capsule appears on ColorOS 16+ with **Pause** and **Cancel**,
+   both parts are connected. Start a real download or upload in Telegram to verify
+   normal work.
 
 Detailed component notes: [`docs/PLUGIN.md`](docs/PLUGIN.md) and
 [`docs/BRIDGE_CONTRACT.md`](docs/BRIDGE_CONTRACT.md).
@@ -116,14 +119,14 @@ Detailed component notes: [`docs/PLUGIN.md`](docs/PLUGIN.md) and
 
 ## Permissions and privacy
 
-The bridge APK declares only:
+The ColorOS Island APK declares only:
 
 | Permission / manifest entry | Why it is needed |
 | --- | --- |
 | `POST_NOTIFICATIONS` | Runtime permission to post Live Update cards. |
-| `POST_PROMOTED_NOTIFICATIONS` | Allows promoted ongoing Live Updates on Android 16+. |
+| `POST_PROMOTED_NOTIFICATIONS` | Allows promoted ongoing Live Updates on Android 16+ and ColorOS 16+. |
 | `BIND_NOTIFICATION_LISTENER_SERVICE` | System-bound listener that receives notifications from allowed apps. |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Lets the user exempt the bridge from battery optimization. |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Lets the user exempt ColorOS Island from battery optimization. |
 | `<queries>` for `com.radolyn.ayugram` and `com.exteragram.messenger` | Load the source app's own notification and launcher icon. |
 
 It deliberately does **not** declare:
@@ -147,8 +150,8 @@ Requirements: JDK 17 or newer (CI uses JDK 21) and Android SDK Platform 36. The
 Gradle wrapper is included.
 
 ```bash
-git clone https://github.com/RoToR003/coloros-live-island.git
-cd coloros-live-island/bridge
+git clone https://github.com/RoToR003/coloros-island.git
+cd coloros-island/bridge
 export ANDROID_HOME=/path/to/android-sdk
 sh ./gradlew testDebugUnitTest assembleDebug
 ```
@@ -204,9 +207,11 @@ manual dispatch. It:
 
 1. Runs the JVM unit tests (`testDebugUnitTest`).
 2. Builds debug and release APKs (`assembleDebug assembleRelease`).
-3. Uploads the debug APK, release APK and plugin as workflow artifacts.
+3. Uploads the debug APK, release APK and plugin as workflow artifacts
+   (`coloros-island-debug-apk`, `coloros-island-release-apk`,
+   `coloros-download-island-plugin`).
 4. On a `v*` tag, publishes a GitHub Release containing the signed APK
-   (`coloros-live-island-bridge-<version>.apk`), the plugin and `SHA256SUMS.txt`.
+   (`coloros-island-bridge-<version>.apk`), the plugin and `SHA256SUMS.txt`.
 
 The workflow uses the upstream GitHub-hosted runner and the exact source committed
 to the repository; no prebuilt binaries are downloaded from third parties.
@@ -216,17 +221,16 @@ to the repository; no prebuilt binaries are downloaded from third parties.
 ## Repository layout
 
 ```text
-coloros-live-island/
+coloros-island/
 ├── .github/workflows/build.yml    CI build, artifacts and release publishing
-├── assets/icon.png                Project icon
-├── bridge/                        Android companion app (Kotlin / Compose)
+├── bridge/                        ColorOS Island Android app (Kotlin / Compose)
 │   ├── app/src/main/java/com/pluginisland/bridge/
 │   ├── app/src/main/res/
 │   ├── app/src/test/java/com/pluginisland/bridge/
 │   └── gradlew, gradle/, build.gradle.kts, settings.gradle.kts
 ├── docs/
 │   ├── BRIDGE_CONTRACT.md         Notification.extras contract and examples
-│   └── PLUGIN.md                  Plugin user guide and settings
+│   └── PLUGIN.md                  ColorOS Download Island guide and settings
 ├── plugin/
 │   └── live_download_island.plugin
 ├── LICENSE

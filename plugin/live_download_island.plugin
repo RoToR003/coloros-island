@@ -30,19 +30,20 @@ from org.telegram.messenger import (
 )
 
 __id__ = "live_download_island"
-__name__ = "Live Download Island"
+__name__ = "ColorOS Download Island"
 __description__ = (
-    "Shows active Telegram downloads, uploads and incoming messages in Dynamic Island / "
-    "Fluid Cloud / Live Updates via Bridge Contract v1 with UA/RU/EN auto-language, "
-    "customizable elements, Pause/Resume/Cancel actions, and timeouts."
+    "Shows active Telegram downloads, uploads and incoming messages in the ColorOS 16+ "
+    "Live Island / Fluid Cloud / Android 16+ Live Updates via Bridge Contract v1, with "
+    "UA/RU/EN auto-language, customizable elements, Pause/Resume/Cancel actions, and timeouts."
 )
 __author__ = "Community Plugin"
-__version__ = "4.12.4"
+__version__ = "4.12.5"
 __icon__ = "ColorOsBridge/0"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.4.3"
 
-BRIDGE_SOURCE_URL = "https://github.com/RoToR003/coloros-live-island"
+BRIDGE_SOURCE_URL = "https://github.com/RoToR003/coloros-island"
+BRIDGE_RELEASES_URL = "https://github.com/RoToR003/coloros-island/releases/latest"
 BRIDGE_PACKAGE = "com.pluginisland.bridge"
 ISLAND_CARD_ID = "active_transfer"
 
@@ -96,11 +97,11 @@ COLOR_DONE = Color.parseColor("#34C759")
 
 I18N: Dict[str, Dict[str, str]] = {
     "uk": {
-        "header_main": "Live Island",
+        "header_main": "ColorOS Island",
         "header_general": "Загальні",
         "header_transfers": "Передачі",
         "header_incoming": "Вхідні",
-        "header_help": "Довідка та тестування",
+        "header_help": "Тестування",
         "header_about": "Про плагін",
         "header_pages": "Розділи",
         "header_display": "Відображення",
@@ -120,8 +121,6 @@ I18N: Dict[str, Dict[str, str]] = {
         "incoming_enabled_sub": "Аватар, ім’я й текст",
         "incoming_timeout": "Таймаут, с",
         "incoming_timeout_sub": "1–60",
-        "incoming_only_bg": "Лише коли Telegram закрито",
-        "incoming_only_bg_sub": "Не показувати вхідні, поки відкрито клієнт",
         "incoming_chip": "Повідомлення",
         "incoming_media": "Медіа",
         "incoming_sender_default": "Telegram",
@@ -132,7 +131,7 @@ I18N: Dict[str, Dict[str, str]] = {
         "incoming_ignore_muted": "Ігнорувати беззвучні чати",
         "incoming_ignore_muted_sub": "Беззвучні чати не потрапляють в острівець.",
         "page_general": "Загальні",
-        "page_general_sub": "Мова, головний перемикач і фоновий режим.",
+        "page_general_sub": "Мова та головний перемикач",
         "page_transfers": "Передачі",
         "page_transfers_sub": "Файли, фільтри, таймінги",
         "page_incoming": "Вхідні",
@@ -143,8 +142,8 @@ I18N: Dict[str, Dict[str, str]] = {
         "page_actions_sub": "Пауза та скасування",
         "page_test": "Тест",
         "page_test_sub": "Перевірка й діагностика",
-        "page_guide": "Довідка",
-        "page_guide_sub": "Підключення, версія, код",
+        "page_guide": "Використання",
+        "page_guide_sub": "Встановлення, дозволи, завантаження APK",
         "page_about": "Про плагін",
         "page_about_sub": "Версія, автор і вихідний код.",
         "open_bridge": "Відкрити міст",
@@ -153,17 +152,19 @@ I18N: Dict[str, Dict[str, str]] = {
         "about_author": "Автор",
         "source_code": "Вихідний код",
         "source_code_sub": "Відкрити сторінку проєкту в браузері.",
-        "header_guide": "Підключення",
-        "guide_step1_title": "1. Встановіть міст",
-        "guide_step1_sub": "APK Live Island Bridge з Releases",
+        "header_guide": "Використання",
+        "guide_step1_title": "1. Встановіть ColorOS Island",
+        "guide_step1_sub": "APK з GitHub Releases (ColorOS 16+)",
         "guide_step2_title": "2. Дозволи",
         "guide_step2_sub": "Сповіщення, доступ до них, Live Updates, робота у фоні",
         "guide_step3_title": "3. Клієнт",
-        "guide_step3_sub": "У мості ввімкніть AyuGram / exteraGram",
+        "guide_step3_sub": "У ColorOS Island увімкніть AyuGram / exteraGram",
         "guide_step4_title": "4. Перевірка",
         "guide_step4_sub": "Запустіть тест на сторінці «Тест»",
+        "guide_download_title": "Завантажити APK",
+        "guide_download_sub": "GitHub Releases • ColorOS 16+",
         "guide_source_title": "Вихідний код",
-        "guide_source_sub": "Сторінка проєкту та APK",
+        "guide_source_sub": "Репозиторій проєкту",
         "show_filename": "Назва файлу",
         "show_ext_in_body": "Розширення окремо",
         "show_ext_in_body_sub": "Не в заголовку",
@@ -173,8 +174,6 @@ I18N: Dict[str, Dict[str, str]] = {
         "show_percent": "Відсотки",
         "show_speed": "Швидкість",
         "show_eta": "Залишилось (ETA)",
-        "only_bg": "Лише у фоні",
-        "only_bg_sub": "Ховати, поки відкрито Telegram",
         "chip_mode": "Текст чипа",
         "chip_items": "Відсотки|Швидкість|Передано|Файли",
         "show_pause_btn": "Пауза / Продовжити",
@@ -229,11 +228,11 @@ I18N: Dict[str, Dict[str, str]] = {
         "header_timings": "Таймінги",
     },
     "ru": {
-        "header_main": "Live Island",
+        "header_main": "ColorOS Island",
         "header_general": "Общие",
         "header_transfers": "Передачи",
         "header_incoming": "Входящие",
-        "header_help": "Справка и тестирование",
+        "header_help": "Тестирование",
         "header_about": "О плагине",
         "header_pages": "Разделы",
         "header_display": "Отображение",
@@ -253,8 +252,6 @@ I18N: Dict[str, Dict[str, str]] = {
         "incoming_enabled_sub": "Аватар, имя и текст",
         "incoming_timeout": "Таймаут, с",
         "incoming_timeout_sub": "1–60",
-        "incoming_only_bg": "Только когда Telegram закрыт",
-        "incoming_only_bg_sub": "Не показывать входящие, пока открыт клиент",
         "incoming_chip": "Сообщение",
         "incoming_media": "Медиа",
         "incoming_sender_default": "Telegram",
@@ -265,7 +262,7 @@ I18N: Dict[str, Dict[str, str]] = {
         "incoming_ignore_muted": "Игнорировать беззвучные чаты",
         "incoming_ignore_muted_sub": "Беззвучные чаты не попадают в островок.",
         "page_general": "Общие",
-        "page_general_sub": "Язык, главный переключатель и фоновый режим.",
+        "page_general_sub": "Язык и главный переключатель",
         "page_transfers": "Передачи",
         "page_transfers_sub": "Файлы, фильтры, тайминги",
         "page_incoming": "Входящие",
@@ -276,8 +273,8 @@ I18N: Dict[str, Dict[str, str]] = {
         "page_actions_sub": "Пауза и отмена",
         "page_test": "Тест",
         "page_test_sub": "Проверка и диагностика",
-        "page_guide": "Справка",
-        "page_guide_sub": "Подключение, версия, код",
+        "page_guide": "Использование",
+        "page_guide_sub": "Установка, разрешения, загрузка APK",
         "page_about": "О плагине",
         "page_about_sub": "Версия, автор и исходный код.",
         "open_bridge": "Открыть мост",
@@ -286,17 +283,19 @@ I18N: Dict[str, Dict[str, str]] = {
         "about_author": "Автор",
         "source_code": "Исходный код",
         "source_code_sub": "Открыть страницу проекта в браузере.",
-        "header_guide": "Подключение",
-        "guide_step1_title": "1. Установите мост",
-        "guide_step1_sub": "APK Live Island Bridge из Releases",
+        "header_guide": "Использование",
+        "guide_step1_title": "1. Установите ColorOS Island",
+        "guide_step1_sub": "APK из GitHub Releases (ColorOS 16+)",
         "guide_step2_title": "2. Разрешения",
         "guide_step2_sub": "Уведомления, доступ к ним, Live Updates, работа в фоне",
         "guide_step3_title": "3. Клиент",
-        "guide_step3_sub": "В мосте включите AyuGram / exteraGram",
+        "guide_step3_sub": "В ColorOS Island включите AyuGram / exteraGram",
         "guide_step4_title": "4. Проверка",
         "guide_step4_sub": "Запустите тест на странице «Тест»",
+        "guide_download_title": "Скачать APK",
+        "guide_download_sub": "GitHub Releases • ColorOS 16+",
         "guide_source_title": "Исходный код",
-        "guide_source_sub": "Страница проекта и APK",
+        "guide_source_sub": "Репозиторий проекта",
         "show_filename": "Имя файла",
         "show_ext_in_body": "Расширение отдельно",
         "show_ext_in_body_sub": "Не в заголовке",
@@ -306,8 +305,6 @@ I18N: Dict[str, Dict[str, str]] = {
         "show_percent": "Проценты",
         "show_speed": "Скорость",
         "show_eta": "Осталось (ETA)",
-        "only_bg": "Только в фоне",
-        "only_bg_sub": "Скрывать, пока открыт Telegram",
         "chip_mode": "Текст чипа",
         "chip_items": "Проценты|Скорость|Передано|Файлы",
         "show_pause_btn": "Пауза / Продолжить",
@@ -362,11 +359,11 @@ I18N: Dict[str, Dict[str, str]] = {
         "header_timings": "Тайминги",
     },
     "en": {
-        "header_main": "Live Island",
+        "header_main": "ColorOS Island",
         "header_general": "General",
         "header_transfers": "Transfers",
         "header_incoming": "Incoming",
-        "header_help": "Help & Testing",
+        "header_help": "Testing",
         "header_about": "About",
         "header_pages": "Sections",
         "header_display": "Display",
@@ -386,8 +383,6 @@ I18N: Dict[str, Dict[str, str]] = {
         "incoming_enabled_sub": "Avatar, name and text",
         "incoming_timeout": "Timeout, s",
         "incoming_timeout_sub": "1–60",
-        "incoming_only_bg": "Only while Telegram is closed",
-        "incoming_only_bg_sub": "Hide incoming while the client is open",
         "incoming_chip": "Message",
         "incoming_media": "Media",
         "incoming_sender_default": "Telegram",
@@ -398,7 +393,7 @@ I18N: Dict[str, Dict[str, str]] = {
         "incoming_ignore_muted": "Ignore muted chats",
         "incoming_ignore_muted_sub": "Muted chats never appear in the island.",
         "page_general": "General",
-        "page_general_sub": "Language, master switch and background mode.",
+        "page_general_sub": "Language and master switch",
         "page_transfers": "Transfers",
         "page_transfers_sub": "Files, filters, timings",
         "page_incoming": "Incoming",
@@ -409,8 +404,8 @@ I18N: Dict[str, Dict[str, str]] = {
         "page_actions_sub": "Pause and cancel",
         "page_test": "Test",
         "page_test_sub": "Check and diagnostics",
-        "page_guide": "Help",
-        "page_guide_sub": "Setup, version, source",
+        "page_guide": "Usage",
+        "page_guide_sub": "Install, permissions, APK download",
         "page_about": "About Plugin",
         "page_about_sub": "Version, author and source code.",
         "open_bridge": "Open bridge",
@@ -419,17 +414,19 @@ I18N: Dict[str, Dict[str, str]] = {
         "about_author": "Author",
         "source_code": "Source code",
         "source_code_sub": "Open the project page in a browser.",
-        "header_guide": "Setup",
-        "guide_step1_title": "1. Install the bridge",
-        "guide_step1_sub": "Live Island Bridge APK from Releases",
+        "header_guide": "Usage",
+        "guide_step1_title": "1. Install ColorOS Island",
+        "guide_step1_sub": "APK from GitHub Releases (ColorOS 16+)",
         "guide_step2_title": "2. Permissions",
         "guide_step2_sub": "Notifications, access, Live Updates, background",
         "guide_step3_title": "3. Client",
-        "guide_step3_sub": "Enable AyuGram / exteraGram in the bridge",
+        "guide_step3_sub": "Enable AyuGram / exteraGram in ColorOS Island",
         "guide_step4_title": "4. Check",
         "guide_step4_sub": "Run a test on the Test page",
+        "guide_download_title": "Download APK",
+        "guide_download_sub": "GitHub Releases • ColorOS 16+",
         "guide_source_title": "Source code",
-        "guide_source_sub": "Project page and APK",
+        "guide_source_sub": "Project repository",
         "show_filename": "File name",
         "show_ext_in_body": "Extension apart",
         "show_ext_in_body_sub": "Not in the title",
@@ -439,8 +436,6 @@ I18N: Dict[str, Dict[str, str]] = {
         "show_percent": "Percent",
         "show_speed": "Speed",
         "show_eta": "Time left (ETA)",
-        "only_bg": "Background only",
-        "only_bg_sub": "Hide while Telegram is open",
         "chip_mode": "Chip text",
         "chip_items": "Percent|Speed|Transferred|Files",
         "show_pause_btn": "Pause / Resume",
@@ -778,9 +773,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
         self._test_direction = "dl"
         self._test_running = False
         self._contract_posted = False
-        self._fg_hidden: bool = False
-        self._fg_watch_gen: int = 0
-        self._fg_watch_scheduled: bool = False
         self._cancel_contract_gens: Dict[int, int] = {}
         self._incoming_gen: int = 0
         self._incoming_posted: bool = False
@@ -837,7 +829,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
         run_on_ui_thread(self._register_observers)
         self._hook_action_receiver()
         self.logger.info(
-            "Live Download Island v%s loaded (SDK_INT=%s, lang=%s)",
+            "ColorOS Download Island v%s loaded (SDK_INT=%s, lang=%s)",
             __version__,
             Build.VERSION.SDK_INT,
             self._detect_lang(),
@@ -863,10 +855,8 @@ class LiveDownloadIslandPlugin(BasePlugin):
             self._incoming_posted = False
             self._contract_posted = False
             self._transfers.clear()
-            self._fg_hidden = False
-            self._reset_foreground_watch_locked()
         self._clear_stale_notifications()
-        self.logger.info("Live Download Island unloaded")
+        self.logger.info("ColorOS Download Island unloaded")
 
     def _hook_action_receiver(self):
         try:
@@ -896,6 +886,8 @@ class LiveDownloadIslandPlugin(BasePlugin):
 
     def create_settings(self) -> List[Any]:
         return [
+            self._page_row("page_guide", "msg_info", self._build_usage_settings),
+            Divider(),
             Header(text=self._t("header_main")),
             Switch(
                 key="enabled",
@@ -919,7 +911,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
             self._page_row("page_display", "msg_palette", self._build_display_settings),
             self._page_row("page_actions", "msg_settings", self._build_actions_settings),
             self._page_row("page_test", "msg_speed", self._build_test_settings),
-            self._page_row("page_guide", "msg_info", self._build_help_settings),
         ]
 
     def _page_row(self, key: str, icon: str, builder) -> Any:
@@ -992,13 +983,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 default=DEFAULT_INCOMING_TIMEOUT_SEC,
                 subtext=self._t("incoming_timeout_sub"),
                 icon="msg_timer",
-            ),
-            Switch(
-                key="incoming_only_when_background",
-                text=self._t("incoming_only_bg"),
-                default=True,
-                subtext=self._t("incoming_only_bg_sub"),
-                icon="msg_notifications",
             ),
             Switch(
                 key="incoming_only_private",
@@ -1109,9 +1093,16 @@ class LiveDownloadIslandPlugin(BasePlugin):
             ),
         ]
 
-    def _build_help_settings(self) -> List[Any]:
+    def _build_usage_settings(self) -> List[Any]:
         return [
             Header(text=self._t("header_guide")),
+            Text(
+                text=self._t("guide_download_title"),
+                subtext=self._t("guide_download_sub"),
+                icon="msg_download",
+                accent=True,
+                on_click=lambda view=None: self._open_url(BRIDGE_RELEASES_URL),
+            ),
             Text(text=self._t("guide_step1_title"), subtext=self._t("guide_step1_sub"), icon="msg_download"),
             Text(text=self._t("guide_step2_title"), subtext=self._t("guide_step2_sub"), icon="msg_notifications"),
             Text(text=self._t("guide_step3_title"), subtext=self._t("guide_step3_sub"), icon="msg_settings"),
@@ -1269,8 +1260,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 self._transfers.clear()
                 self._hide_timer_gen += 1
                 self._inactivity_gen += 1
-                self._fg_hidden = False
-                self._reset_foreground_watch_locked()
             for st in items:
                 self._cancel_real_transfer(st)
             self._cancel_notification(force_contract=True)
@@ -1460,7 +1449,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 return
             self._hide_timer_gen += 1
             if state is None:
-                self._fg_hidden = False
                 state = _TransferState(key, location, real_name, direction, account, loaded, total, now)
                 state.doc = doc
                 state.msg_obj = msg_obj
@@ -1551,8 +1539,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
             if any((now - s.last_event_at) < timeout_sec for s in active):
                 return
             self._transfers.clear()
-            self._fg_hidden = False
-            self._reset_foreground_watch_locked()
         self._cancel_notification(force_contract=True)
 
     def _maybe_schedule_finish_locked(self, key: str, failed: bool):
@@ -1566,8 +1552,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
         # immediately and do not leave a "file downloaded" card behind in the
         # notification shade.
         self._transfers.clear()
-        self._fg_hidden = False
-        self._reset_foreground_watch_locked()
         self._schedule_plugin_fn(lambda: self._cancel_notification(True), 0)
 
     def _deferred_cancel(self, expected_gen: int):
@@ -1582,8 +1566,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
             if any(not s.done and not s.failed for s in self._transfers.values()):
                 return
             self._transfers.clear()
-            self._fg_hidden = False
-            self._reset_foreground_watch_locked()
         self._cancel_notification()
 
     # ------------------------------------------------------------------
@@ -1611,8 +1593,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
             self._inactivity_gen += 1
             self._incoming_gen += 1
             self._transfers.clear()
-            self._fg_hidden = False
-            self._reset_foreground_watch_locked()
         self._clear_stale_notifications()
 
 
@@ -1643,7 +1623,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
                     return
                 state.paused = self._test_paused
                 if self._test_paused:
-                    self._post_progress_notification([state], ignore_only_bg=True)
+                    self._post_progress_notification([state], allow_detached=True)
                     time.sleep(0.3)
                     continue
                 loaded = int(total * (step / steps))
@@ -1651,7 +1631,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 state.last_event_at = time.monotonic()
                 state.last_update_at = state.last_event_at
                 state.last_loaded = loaded
-                self._post_progress_notification([state], ignore_only_bg=True)
+                self._post_progress_notification([state], allow_detached=True)
                 time.sleep(0.5)
                 step += 1
 
@@ -1798,62 +1778,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
         except Exception:
             pass
 
-    # ------------------------------------------------------------------
-    # Foreground / background island gating
-    # ------------------------------------------------------------------
-
-    def _foreground_gating_enabled(self) -> bool:
-        # Foreground hiding applies only to incoming message cards. Download
-        # and upload cards may appear while Telegram is open.
-        return bool(self.get_setting("incoming_only_when_background", True))
-
-    def _reset_foreground_watch_locked(self):
-        self._fg_watch_gen += 1
-        self._fg_watch_scheduled = False
-
-    def _is_app_foreground(self) -> bool:
-        paused = None
-        stopped = None
-        try:
-            paused = bool(ApplicationLoader.mainInterfacePaused)
-            stopped = bool(ApplicationLoader.mainInterfaceStopped)
-        except Exception:
-            pass
-        # Telegram's own UI lifecycle is the fastest signal when resumed.
-        if paused is False and stopped is False:
-            return True
-        ctx = self._get_context()
-        if ctx is not None:
-            try:
-                am = ctx.getSystemService(Context.ACTIVITY_SERVICE)
-                if am is not None:
-                    proc_list = am.getRunningAppProcesses()
-                    if proc_list is not None:
-                        my_pid = int(Process.myPid())
-                        for proc in proc_list:
-                            try:
-                                if proc is not None and int(proc.pid) == my_pid:
-                                    importance = int(proc.importance)
-                                    # Foreground activity (100) or visible UI
-                                    # (200). Foreground-service (125) and
-                                    # top-sleeping (150) have no active UI, so
-                                    # the island may appear while those run.
-                                    return importance <= 200 and importance not in (125, 150)
-                            except Exception:
-                                continue
-            except Exception:
-                pass
-        if paused is not None:
-            return not paused and not stopped
-        # Fail open: if we cannot tell, keep treating the app as visible
-        # so the background-only option never leaks the island inside it.
-        return True
-
-    def _hide_island_for_foreground(self):
-        # Never touch transfer cards here: only incoming message islands are
-        # suppressed while the Telegram client is in the foreground.
-        self._cancel_incoming(emit_contract=True)
-
     def _schedule_plugin_fn(self, fn, delay_ms: int = 0):
         """Run a plugin callback after delay_ms on a daemon timer thread.
 
@@ -1881,33 +1805,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 self.logger.warning("Timer failed: %s", exc)
             except Exception:
                 pass
-
-    def _ensure_foreground_watch(self):
-        if not self._foreground_gating_enabled():
-            return
-        with self._lock:
-            if self._fg_watch_scheduled:
-                return
-            if not self._incoming_posted:
-                return
-            self._fg_watch_scheduled = True
-            gen = self._fg_watch_gen
-        self._schedule_plugin_fn(lambda: self._foreground_watch_tick(gen), 500)
-
-    def _foreground_watch_tick(self, expected_gen: int):
-        with self._lock:
-            if expected_gen != self._fg_watch_gen:
-                return
-            self._fg_watch_scheduled = False
-            if not self._foreground_gating_enabled():
-                return
-            incoming_posted = bool(self._incoming_posted)
-        if not incoming_posted:
-            return
-        if self._is_app_foreground():
-            self._cancel_incoming(emit_contract=True)
-            return
-        self._ensure_foreground_watch()
 
     def _maybe_post_notification(self, force: bool = False):
         if not self.get_setting("enabled", True):
@@ -2079,9 +1976,9 @@ class LiveDownloadIslandPlugin(BasePlugin):
             return self._t("downloading_video")
         return ""
 
-    def _post_progress_notification(self, items: List[_TransferState], ignore_only_bg: bool = False):
+    def _post_progress_notification(self, items: List[_TransferState], allow_detached: bool = False):
         with self._post_lock:
-            if not ignore_only_bg:
+            if not allow_detached:
                 with self._lock:
                     current = self._transfers
                     items = [
@@ -2092,9 +1989,9 @@ class LiveDownloadIslandPlugin(BasePlugin):
                     # The transfer was cancelled/finished while this update
                     # was waiting: never resurrect its island card.
                     return
-            self._post_progress_notification_locked(items, ignore_only_bg)
+            self._post_progress_notification_locked(items)
 
-    def _post_progress_notification_locked(self, items: List[_TransferState], ignore_only_bg: bool = False):
+    def _post_progress_notification_locked(self, items: List[_TransferState]):
         if not self.get_setting("enabled", True):
             return
         ctx = self._get_context()
@@ -2314,16 +2211,15 @@ class LiveDownloadIslandPlugin(BasePlugin):
             nm.notify(NOTIFICATION_ID, builder.build())
             with self._lock:
                 self._contract_posted = True
-                self._fg_hidden = False
                 self._transfer_cancel_gen += 1
         except Exception as exc:
             self.logger.warning("Failed to post transfer notification: %s", exc)
 
-    def _post_completed_notification(self, state: Optional[_TransferState], ignore_only_bg: bool = False):
+    def _post_completed_notification(self, state: Optional[_TransferState]):
         with self._post_lock:
-            self._post_completed_notification_locked(state, ignore_only_bg)
+            self._post_completed_notification_locked(state)
 
-    def _post_completed_notification_locked(self, state: Optional[_TransferState], ignore_only_bg: bool = False):
+    def _post_completed_notification_locked(self, state: Optional[_TransferState]):
         if not self.get_setting("enabled", True):
             return
         ctx = self._get_context()
@@ -2395,7 +2291,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
         try:
             nm.notify(NOTIFICATION_ID, builder.build())
             self._contract_posted = True
-            self._fg_hidden = False
         except Exception as exc:
             self.logger.warning("Failed to post completed notification: %s", exc)
 
@@ -2584,7 +2479,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
         # a title/body/avatar/actions notification itself.
         self._post_incoming_arm()
 
-    def _post_incoming_arm(self, ignore_only_bg: bool = False):
+    def _post_incoming_arm(self):
         if not self.get_setting("enabled", True):
             return
         if not self.get_setting("incoming_enabled", True):
@@ -2594,12 +2489,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
         if not ctx or not nm:
             return
         self._ensure_notification_channel()
-        if (
-            not ignore_only_bg
-            and self._foreground_gating_enabled()
-            and self._is_app_foreground()
-        ):
-            return
 
         timeout_sec = _parse_int(
             self.get_setting("incoming_timeout_sec", DEFAULT_INCOMING_TIMEOUT_SEC),
@@ -2662,8 +2551,6 @@ class LiveDownloadIslandPlugin(BasePlugin):
             CANCEL_CONTRACT_TTL_MS,
         )
         self._schedule_incoming_hide(gen, timeout_ms + INCOMING_BRIDGE_SLACK_MS)
-        if not ignore_only_bg and self._foreground_gating_enabled():
-            self._ensure_foreground_watch()
 
     def _schedule_incoming_hide(self, gen: int, timeout_ms: int):
         # Timer-based so the card disappears even if the Telegram process is

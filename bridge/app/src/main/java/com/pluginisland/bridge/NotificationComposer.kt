@@ -25,7 +25,7 @@ import android.os.Bundle
  */
 object NotificationComposer {
     const val CHANNEL_ID = "island_bridge_cards"
-    const val CHANNEL_NAME = "Live Island Cards"
+    const val CHANNEL_NAME = "ColorOS Island Cards"
     const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
 
     private val requestPromotedOngoingMethod: java.lang.reflect.Method? by lazy {
@@ -45,7 +45,7 @@ object NotificationComposer {
             CHANNEL_NAME,
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Live Updates forwarded by Island Bridge"
+            description = "ColorOS 16+ Live Island cards forwarded by ColorOS Island"
             setSound(null, null)
             enableVibration(false)
             enableLights(false)
