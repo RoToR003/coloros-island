@@ -9,8 +9,8 @@ the CI workflow, and documentation for the exact APK distributed in Releases.
 
 | Component | Path | Version |
 | --- | --- | --- |
-| exteraGram / AyuGram plugin — **ColorOS Download Island** | `plugin/live_download_island.plugin` | 4.13.0-beta (beta) |
-| Android companion app — **ColorOS Island** | `bridge/` | 1.7.0-beta (beta) |
+| exteraGram / AyuGram plugin — **ColorOS Download Island** | `plugin/live_download_island.plugin` | 4.13.1-beta (beta) |
+| Android companion app — **ColorOS Island** | `bridge/` | 1.7.1-beta (beta) |
 | GitHub Actions workflow | `.github/workflows/build.yml` | — |
 
 Tested on a OnePlus CPH2747 running Android 17 (OxygenOS / ColorOS 17.0.1).
@@ -43,7 +43,7 @@ notification APIs.
 
 ## Features
 
-### Plugin — ColorOS Download Island (`live_download_island.plugin` 4.13.0-beta, beta)
+### Plugin — ColorOS Download Island (`live_download_island.plugin` 4.13.1-beta, beta)
 
 - Active **download and upload** progress cards in the ColorOS 16+ island with the
   Material 3 `ProgressStyle` bar and state colors (download, upload, paused, done).
@@ -65,7 +65,7 @@ notification APIs.
   buttons with direct release links when either part is outdated or missing.
 - Version labels are marked **beta**.
 
-### Companion app — ColorOS Island (`bridge/` 1.7.0-beta, beta)
+### Companion app — ColorOS Island (`bridge/` 1.7.1-beta, beta)
 
 - Kotlin + Jetpack Compose Material 3 UI with dark and light themes.
 - Permission checklist for notifications, notification access, Live Updates and

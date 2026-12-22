@@ -1,8 +1,8 @@
 {
-  "tag": "v1.7.0-beta",
-  "plugin_version": "4.13.0-beta",
-  "bridge_version": "1.7.0-beta",
-  "plugin_url": "https://github.com/RoToR003/coloros-island/releases/download/v1.7.0-beta/live_download_island.plugin",
-  "bridge_url": "https://github.com/RoToR003/coloros-island/releases/download/v1.7.0-beta/coloros-island-bridge-1.7.0-beta.apk",
+  "tag": "v1.7.1-beta",
+  "plugin_version": "4.13.1-beta",
+  "bridge_version": "1.7.1-beta",
+  "plugin_url": "https://github.com/RoToR003/coloros-island/releases/download/v1.7.1-beta/live_download_island.plugin",
+  "bridge_url": "https://github.com/RoToR003/coloros-island/releases/download/v1.7.1-beta/coloros-island-bridge-1.7.1-beta.apk",
   "releases_url": "https://github.com/RoToR003/coloros-island/releases"
 }

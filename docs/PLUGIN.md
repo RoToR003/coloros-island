@@ -6,9 +6,9 @@ Telegram downloads, uploads and incoming messages in the **ColorOS 16+ Live Isla
 app.
 
 - Plugin name: **ColorOS Download Island**
-- Version: **4.13.0-beta** (beta)
+- Version: **4.13.1-beta** (beta)
 - Settings icon reference: `ColorOsBridge/0`
-- Works on: **ColorOS 16+** (and OxygenOS 16+) with the ColorOS Island app 1.7.0-beta (beta)
+- Works on: **ColorOS 16+** (and OxygenOS 16+) with the ColorOS Island app 1.7.1-beta (beta)
 - Source: <https://github.com/RoToR003/coloros-island>
 - Releases / APK download:
   <https://github.com/RoToR003/coloros-island/releases>

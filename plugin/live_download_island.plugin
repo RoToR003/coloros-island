@@ -38,7 +38,7 @@ __description__ = (
     "UA/RU/EN auto-language, customizable elements, Pause/Resume/Cancel actions, and timeouts."
 )
 __author__ = "Community Plugin"
-__version__ = "4.13.0-beta"
+__version__ = "4.13.1-beta"
 __icon__ = "ColorOsBridge/0"
 __app_version__ = ">=12.5.1"
 __sdk_version__ = ">=1.4.4.3"
@@ -1041,7 +1041,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 text=self._t("min_size_mb"),
                 default=DEFAULT_MIN_SIZE_MB,
                 subtext=self._t("min_size_mb_sub"),
-                icon="msg_storage",
+                icon="msg_filled_sdcard",
             ),
             Divider(),
             Header(text=self._t("header_timings")),
@@ -1057,7 +1057,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 text=self._t("inactivity_timeout"),
                 default=DEFAULT_INACTIVITY_TIMEOUT_SEC,
                 subtext=self._t("inactivity_timeout_sub"),
-                icon="msg_timer",
+                icon="msg_autodelete",
             ),
             Input(
                 key="auto_hide_sec",
@@ -1083,7 +1083,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 text=self._t("incoming_timeout"),
                 default=DEFAULT_INCOMING_TIMEOUT_SEC,
                 subtext=self._t("incoming_timeout_sub"),
-                icon="msg_timer",
+                icon="msg_autodelete",
             ),
             Switch(
                 key="incoming_only_private",
@@ -1119,10 +1119,10 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 subtext=self._t("show_file_count_sub"),
                 icon="msg_list",
             ),
-            Switch(key="show_bytes", text=self._t("show_bytes"), default=True, icon="msg_storage"),
+            Switch(key="show_bytes", text=self._t("show_bytes"), default=True, icon="msg_filled_sdcard"),
             Switch(key="show_percent", text=self._t("show_percent"), default=True, icon="msg_info"),
             Switch(key="show_speed", text=self._t("show_speed"), default=True, icon="msg_speed"),
-            Switch(key="show_eta", text=self._t("show_eta"), default=True, icon="msg_timer"),
+            Switch(key="show_eta", text=self._t("show_eta"), default=True, icon="msg_autodelete"),
             Divider(),
             Header(text=self._t("header_chip")),
             Selector(
@@ -1142,7 +1142,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
                 text=self._t("show_pause_btn"),
                 default=True,
                 subtext=self._t("show_pause_btn_sub"),
-                icon="msg_pause",
+                icon="ic_pause",
             ),
             Switch(key="show_cancel_btn", text=self._t("show_cancel_btn"), default=True, icon="msg_clear"),
             Divider(),
@@ -1245,7 +1245,7 @@ class LiveDownloadIslandPlugin(BasePlugin):
             Text(text=self._t("guide_step1_title"), subtext=self._t("guide_step1_sub"), icon="msg_download"),
             Text(text=self._t("guide_step2_title"), subtext=self._t("guide_step2_sub"), icon="msg_notifications"),
             Text(text=self._t("guide_step2b_title"), subtext=self._t("guide_step2b_sub"), icon="msg_notifications"),
-            Text(text=self._t("guide_step2c_title"), subtext=self._t("guide_step2c_sub"), icon="msg_timer"),
+            Text(text=self._t("guide_step2c_title"), subtext=self._t("guide_step2c_sub"), icon="msg_autodelete"),
             Text(text=self._t("guide_step3_title"), subtext=self._t("guide_step3_sub"), icon="msg_settings"),
             Text(text=self._t("guide_step4_title"), subtext=self._t("guide_step4_sub"), icon="msg_speed"),
             Text(

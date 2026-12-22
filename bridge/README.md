@@ -1,7 +1,7 @@
 # ColorOS Island — Android source
 
 This is the source of the **ColorOS Island** companion app
-(package `com.pluginisland.bridge`, version 1.7.0-beta, beta). It listens for Bridge Contract v1
+(package `com.pluginisland.bridge`, version 1.7.1-beta, beta). It listens for Bridge Contract v1
 notifications and posts promoted Live Update cards in the **ColorOS 16+ Live Island**
 (Fluid Cloud) and Android 16+ Live Updates.
 
